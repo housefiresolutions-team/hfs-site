@@ -1,0 +1,12 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/photos/*
+  Cross-Origin-Resource-Policy: same-site
+  X-Robots-Tag: noai, noimageai
+  Cache-Control: public, max-age=31536000, immutable
+/_review/*
+  X-Robots-Tag: noindex, nofollow

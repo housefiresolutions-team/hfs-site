@@ -1,0 +1,1 @@
+window.HFS={"form_action": "/api/lead", "ai_endpoint": "/api/ask", "turnstile_key": "", "skool_url": "https://www.skool.com/house-fire-recovery-community", "consult_url": "/assessment/", "phone_tel": "8669341703"};
