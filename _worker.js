@@ -2,11 +2,11 @@
 // Routes: POST /api/ask  (AI assistant, 2 free questions per visitor)
 //         POST /api/intake (Chat With an Expert: short personalized wrap-up message)
 //         POST /api/feedback (thumbs up/down on an answer)
-//         POST /api/lead (all site forms: stores in D1, forwards to GoHighLevel)
+//         POST /api/lead (all site forms: stores in D1, logs to the Google Sheet)
 // Everything else is served as static files.
 // Bindings / variables (Pages > Settings):
 //   DB (D1 binding) · ANTHROPIC_API_KEY (secret) · optional: ANTHROPIC_MODEL, FREE_QUESTIONS, DAILY_CAP,
-//   SKOOL_URL, GHL_WEBHOOK_URL, TURNSTILE_SECRET, IP_SALT,
+//   SKOOL_URL, TURNSTILE_SECRET, IP_SALT,
 //   SHEET_WEBHOOK_URL + SHEET_TOKEN (Google Apps Script web app: logs leads and AI questions to a Google Sheet, emails new leads)
 const SKOOL_DEFAULT = 'https://www.skool.com/house-fire-recovery-community';
 const SYSTEM = `You are the House Fire Solutions recovery assistant on housefiresolutions.com. You help people who have had a house fire understand their next steps.
@@ -182,10 +182,7 @@ async function lead(req, env, ctx) {
   const n = (await env.DB.prepare('SELECT COUNT(*) c FROM leads WHERE ip_hash=? AND ts>=?').bind(ip, since).first()).c;
   if (n >= 10) return json({ error: 'Too many submissions. Please try again later.' }, 429, setc);
   const rec = { type: clip(b.type, 40) || 'form', name: clip(b.name, 80), email, phone: clip(b.phone, 30), property_address: clip(addr, 200), page: clip(b.page, 200), asset: clip(b.asset || b.tool, 120) };
-  let ghl = 'none';
-  if (env.GHL_WEBHOOK_URL) {
-    try { const r = await fetch(env.GHL_WEBHOOK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...rec, role: String(b.role||'').slice(0,30), need_rental: String(b.need_rental||'').slice(0,10), claim_filed: String(b.claim_filed||'').slice(0,10), wants_claim_help: String(b.wants_claim_help||'').slice(0,10), renters_insurance: String(b.renters_insurance||'').slice(0,20), new_rental_area: String(b.new_rental_area||'').slice(0,120), answers: b.answers || null, service_ideas: String((b.answers && b.answers.service_ideas) || '').slice(0,600), situation: b.situation || null, stage: clip(b.stage, 60), services: clip(b.services, 200), fire_date: clip(b.fire_date, 40), goal: clip(b.goal, 80), source: 'housefiresolutions.com' }) }); ghl = String(r.status); } catch (e) { ghl = 'error'; }
-  }
+  const ghl = 'none';
   await env.DB.prepare('INSERT INTO leads (ts,vid,ip_hash,type,name,email,phone,property_address,page,asset,payload,ghl_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
     .bind(new Date().toISOString(), vid, ip, rec.type, rec.name, rec.email, rec.phone, rec.property_address, rec.page, rec.asset, clip(JSON.stringify({ answers: b.answers || null, situation: b.situation || null }), /^partner-/.test(rec.type) ? 6000 : 1500), ghl).run();
   toSheet(env, ctx, 'lead', { ...rec, role: clip(b.role, 30), details: clip(JSON.stringify({ answers: b.answers || null, situation: b.situation || null, stage: b.stage || null, services: b.services || null, fire_date: b.fire_date || null, goal: b.goal || null }), 1500), ghl_status: ghl });
