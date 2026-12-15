@@ -103,16 +103,16 @@ async function ask(req, env, ectx) {
     const r = await fetch(env.ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.ANTHROPIC_MODEL || 'claude-haiku-5-5', max_tokens: 500, temperature: 0.3,
+      body: JSON.stringify({ model: env.ANTHROPIC_MODEL || 'claude-haiku-5-5', max_tokens: 1500,
         system: SYSTEM + (cands.length ? '\n\nCANDIDATE ARTICLES (id|title):\n' + cands.map((c, i) => i + '|' + c.t).join('\n') : '') + (ctx ? '\n\nPAGE CONTEXT (from the page the visitor is reading):\n' + ctx : ''),
         messages: [{ role: 'user', content: q }] })
     });
-    if (!r.ok) throw new Error('llm ' + r.status);
+    if (!r.ok) { let d = ''; try { d = (await r.text()).slice(0, 200); } catch (e2) {} throw new Error('llm ' + r.status + ' ' + d); }
     const j = await r.json();
     const raw = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
     if (!raw) throw new Error('empty');
     parsed = parseModel(raw); answer = clip(parsed.answer, 900);
-  } catch (e) { status = 'error'; }
+  } catch (e) { status = 'error'; answer = clip('ERR ' + (e && e.message), 240); }
   const ins = await env.DB.prepare('INSERT INTO questions (ts,vid,ip_hash,page,question,answer,status) VALUES (?,?,?,?,?,?,?)')
     .bind(new Date().toISOString(), vid, ip, clip(b.page, 200), q, answer, status).run();
   toSheet(env, ectx, 'question', { page: clip(b.page, 200), question: q, answer, status });
@@ -152,12 +152,12 @@ async function intake(req, env, ctx) {
   try {
     const r = await fetch(env.ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages', { method: 'POST',
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.ANTHROPIC_MODEL || 'claude-haiku-5-5', max_tokens: 250, temperature: 0.4, system: INTAKE_SYSTEM, messages: [{ role: 'user', content: brief }] }) });
-    if (!r.ok) throw new Error('llm ' + r.status);
+      body: JSON.stringify({ model: env.ANTHROPIC_MODEL || 'claude-haiku-5-5', max_tokens: 800, system: INTAKE_SYSTEM, messages: [{ role: 'user', content: brief }] }) });
+    if (!r.ok) { let d = ''; try { d = (await r.text()).slice(0, 200); } catch (e2) {} throw new Error('llm ' + r.status + ' ' + d); }
     const j = await r.json(); const raw = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
     const jm = raw.match(/\{[\s\S]*\}/); let t = ''; if (jm) { try { t = String(JSON.parse(jm[0]).message || ''); } catch (e) {} } msg = clip((t || raw.replace(/```[a-z]*|```|[{}]|"message"\s*:/g, '')).trim(), 400);
     if (!msg) throw new Error('empty');
-  } catch (e) { status = 'error'; }
+  } catch (e) { status = 'error'; msg = clip('ERR ' + (e && e.message), 240); }
   await env.DB.prepare('INSERT INTO questions (ts,vid,ip_hash,page,question,answer,status) VALUES (?,?,?,?,?,?,?)').bind(new Date().toISOString(), vid, ip, '/intake', clip(brief, 600), msg, status).run();
   toSheet(env, ctx, 'question', { page: '/intake', question: clip(brief, 600), answer: msg, status });
   if (status !== 'ok') return json({ error: 'unavailable' }, 503, setc);
