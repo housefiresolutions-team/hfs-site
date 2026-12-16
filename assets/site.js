@@ -10,9 +10,9 @@ var hp=document.createElement('input');hp.type='text';hp.name='company_website';
 if(H.turnstile_key){var tsx=document.createElement('script');tsx.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=hfsTs';tsx.async=true;document.head.appendChild(tsx);
   window.hfsTs=function(){$$('[data-ts]').forEach(function(el){if(el.getAttribute('data-wid'))return;var id=turnstile.render(el,{sitekey:H.turnstile_key,callback:function(t){TSTOK=t},'expired-callback':function(){TSTOK=''}});el.setAttribute('data-wid',id)})}}
 function tsReset(){TSTOK='';if(window.turnstile)$$('[data-ts]').forEach(function(el){try{turnstile.reset(el.getAttribute('data-wid'))}catch(e){}})}
-function post(action,data,cb){
+function post(action,data,cb,noTs){
   if(hp.value||Date.now()-T0<2500){cb(true,'blocked');return}
-  if(H.turnstile_key&&!TSTOK){cb(false,'verify');return}
+  if(H.turnstile_key&&!TSTOK&&!noTs){cb(false,'verify');return}
   data.elapsed_ms=Date.now()-T0;data.page=data.page||location.pathname;if(H.turnstile_key)data.turnstile_token=TSTOK;
   if(!action){cb(true,'demo');return}
   fetch(action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(r){tsReset();cb(r.ok)}).catch(function(){cb(false)});
@@ -44,7 +44,11 @@ var RB={
  wire:function(p,root){var g=function(s){return root.querySelector('#'+p+s)},r=g('-role'),ri=g('-ri');
   if(r)r.addEventListener('change',function(){g('-tq').hidden=r.value!=='Tenant (renting)'});
   if(ri)ri.addEventListener('change',function(){g('-ri2').hidden=ri.value!=='Yes'})},
- mount:function(p,root,anchor){if(!anchor||root.querySelector('#'+p+'-role'))return;anchor.insertAdjacentHTML('beforebegin',RB.html(p));RB.wire(p,root)},
+ OS:[['consult','Free 30-minute consultation','/assessment/'],['plan','Personalized Recovery Plan','/services/personalized-recovery-plan/'],['academy','Fire Recovery Academy','/services/fire-recovery-community/'],['network','Trusted Recovery Network','/services/recovery-team-buildout/']],
+ svcHtml:function(p){return '<fieldset class="os" id="'+p+'-os"><legend>Also interested in? <span>(optional)</span></legend>'+RB.OS.map(function(x,i){return '<div class="os-r"><label for="'+p+'-os'+i+'"><input type="checkbox" id="'+p+'-os'+i+'" value="'+x[0]+'"><span>'+x[1]+'</span></label><a class="os-m" href="'+x[2]+'" target="_blank" rel="noopener">Learn more<span class="sr-only"> about '+x[1]+' (opens in a new window)</span></a></div>'}).join('')+'<p class="os-n">Checking a box asks us to follow up about that service. It does not commit you to anything.</p></fieldset>'},
+ svc:function(p,root){if(!root||root===document||root.querySelector('#'+p+'-os')||root.querySelector('.gh-svcs'))return;var ins=root.querySelector('[data-ts]')||root.querySelector('.consent')||root.querySelector('button[type=submit],.pill');if(ins)ins.insertAdjacentHTML('beforebegin',RB.svcHtml(p))},
+ svcGet:function(p,root){var f=root&&root.querySelector&&root.querySelector('#'+p+'-os');return f?Array.prototype.slice.call(f.querySelectorAll('input:checked')).map(function(i){return i.value}).join(','):''},
+ mount:function(p,root,anchor){if(!anchor||root.querySelector('#'+p+'-role'))return;anchor.insertAdjacentHTML('beforebegin',RB.html(p));RB.wire(p,root);RB.svc(p,root)},
  setTenant:function(p,root,on){var t=root.querySelector('#'+p+'-tq');if(t)t.hidden=!on},
  get:function(p,root,er,forced){var g=function(s){var e=root.querySelector('#'+p+s);return e?e.value:''},role=forced||g('-role');
   if(!role){er.textContent='Please tell us if you are a tenant or a homeowner / property owner.';return null}
@@ -57,8 +61,9 @@ var RB={
     if(!g('-cf')){er.textContent='Please tell us if you filed a claim.';return null}
     if(!g('-wh')){er.textContent='Please tell us if you would like help with your claim.';return null}
     o.claim_filed=g('-cf');o.wants_claim_help=g('-wh')}}
+  var os=RB.svcGet(p,root);if(os)o.other_services=os;
   return o},
- fill:function(data,o){for(var k in o)data[k]=o[k];data.answers=data.answers||{};for(var k2 in o)data.answers[k2]=o[k2];return data}
+ fill:function(data,o){for(var k in o)data[k]=o[k];data.answers=data.answers||{};for(var k2 in o)data.answers[k2]=o[k2];if(o.other_services)data.services=o.other_services.split(',');return data}
 };
 window.HFSV={checkLead:checkLead,post:post,okEmail:okEmail,okName:okName,okPhone:okPhone,RB:RB};
 /* typewriter placeholder */
@@ -115,6 +120,20 @@ function chatReset(){var b=CH.querySelector('#chat-body');b.innerHTML='';
   var w=el('div','chat-welcome','<span class="chat-av">'+SPARK+'</span><h3>How can we help after your fire?</h3><p>Ask a question and get a short answer, related guides from our site, and ways we can help. You get 2 free questions.</p>');
   var chips=el('div','chat-chips');['What should I do in the first 48 hours?','How do I start my insurance claim?','What can I salvage after a house fire?','Should I repair or sell my fire-damaged house?'].forEach(function(t){var c=el('button','chip',t);c.type='button';c.onclick=function(){chatAsk(t)};chips.appendChild(c)});w.appendChild(chips);b.appendChild(w)}
 function chatOpen(q,page){if(!CH)chatBuild();CHP=page||location.pathname;CH.hidden=false;document.body.classList.add('chat-open');var b=CH.querySelector('#chat-body');if(!b.children.length)chatReset();setTimeout(function(){CH.querySelector('#chat-q').focus()},50);if(q)chatAsk(q)}
+function teamForm(c,q){
+  c.innerHTML='';var w=el('div','team-ask','<h4>Talk to our team to get your question answered</h4><p>Leave your details and a House Fire Solutions advisor will follow up with an answer.</p><form novalidate><div class="ta-r"><div class="f"><label>First name</label><input type="text" class="ta-n" autocomplete="given-name"></div><div class="f"><label>Email</label><input type="email" class="ta-e" autocomplete="email"></div></div><div class="f"><label>Phone <span class="ta-o">(optional)</span></label><input type="tel" class="ta-p" inputmode="tel" autocomplete="tel" placeholder="(203) 555-0123"></div><div class="f"><label>Your question</label><textarea class="ta-q" rows="2" maxlength="600"></textarea></div><label class="consent ta-c"><input type="checkbox" class="ta-k"><span>I agree that House Fire Solutions may contact me by phone, text and email about my question and related fire recovery information. Message and data rates may apply. I can opt out at any time.</span></label><p class="err ta-er" role="alert"></p><button type="submit" class="pill ta-b">Send My Question</button></form><div class="ta-ok" role="status" hidden><b>Thank you.</b> Our team received your question and will reach out soon.</div>');
+  c.appendChild(w);var f=w.querySelector('form'),g=function(x){return w.querySelector(x)};g('.ta-q').value=q||'';fmtPhone(g('.ta-p'));
+  f.addEventListener('submit',function(e){e.preventDefault();var er=g('.ta-er'),n=g('.ta-n').value.trim(),em=g('.ta-e').value.trim(),ph=g('.ta-p').value.trim(),qq=g('.ta-q').value.trim();er.textContent='';
+    if(!okName(n)){er.textContent='Please enter your first name.';return}
+    if(!okEmail(em)){er.textContent='Please enter a valid email address.';return}
+    if(ph&&!okPhone(ph)){er.textContent='Please enter a valid 10-digit US phone number, or leave it blank.';return}
+    if(!qq){er.textContent='Please type your question.';return}
+    if(!g('.ta-k').checked){er.textContent='Please agree to be contacted so our team can answer you.';return}
+    var b=g('.ta-b');b.disabled=true;
+    post(H.form_action,{type:'ask-team',name:n,email:em,phone:ph,asset:'ai-question',placement:'ai-assistant',page:location.pathname,answers:{question:qq.slice(0,600),source:'ai-unavailable'},consent:true},function(ok){b.disabled=false;
+      if(!ok){er.textContent='We could not send that just now. Please try again in a moment.';return}
+      f.hidden=true;g('.ta-ok').hidden=false},true)});
+  try{c.scrollIntoView({block:'nearest'})}catch(e){}}
 function chatScroll(){if(!CH)return;var b=CH.querySelector('#chat-body');b.scrollTop=b.scrollHeight}
 function chatAsk(q){
   var b=CH.querySelector('#chat-body'),w=b.querySelector('.chat-welcome');if(w)w.remove();
@@ -125,16 +144,16 @@ function chatAsk(q){
   fetch(H.ai_endpoint,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:q,page:CHP,hp:hp.value,elapsed_ms:Date.now()-T0})})
    .then(function(r){return r.json().then(function(j){return {s:r.status,j:j}},function(){return {s:r.status,j:null}})})
    .then(function(x){fin();var j=x.j;
-     if(!j||x.s===404||x.s===405){chatRender(c,{answer:'This is a preview of the assistant. Once the AI backend is connected, a short answer to your question will appear here, with related guides from our site.',articles:[{t:'What To Do After A House Fire',p:'/resources/what-to-do-after-a-house-fire'},{t:'Home Inventory Worksheet For Fire Insurance Claims',p:'/home-inventory-worksheet-fire-insurance-claims'}],followups:['How do I file my claim?','What should I throw away?'],preview:true},q);return}
+     if(!j||x.s===404||x.s===405){teamForm(c,q);return;chatRender(c,{answer:'This is a preview of the assistant. Once the AI backend is connected, a short answer to your question will appear here, with related guides from our site.',articles:[{t:'What To Do After A House Fire',p:'/resources/what-to-do-after-a-house-fire'},{t:'Home Inventory Worksheet For Fire Insurance Claims',p:'/home-inventory-worksheet-fire-insurance-claims'}],followups:['How do I file my claim?','What should I throw away?'],preview:true},q);return}
      if(j.locked){chatLocked(c,j);return}
-     if(!j.answer){c.textContent=j.error||'The assistant is unavailable right now. Please try again.';return}
-     chatRender(c,j,q)}).catch(function(){fin();c.textContent='The assistant is unavailable right now. Please try again.'})}
+     if(!j.answer){teamForm(c,q);return}
+     chatRender(c,j,q)}).catch(function(){fin();teamForm(c,q)})}
 function chatRender(c,j,q){
   c.innerHTML='';
   var lines=String(j.answer).split(/\n+/),ul=null;
   lines.forEach(function(l){l=l.trim();if(!l)return;if(/^[-•*]\s+/.test(l)){if(!ul){ul=el('ul','ans-l');c.appendChild(ul)}ul.appendChild(el('li')).textContent=l.replace(/^[-•*]\s+/,'')}else{ul=null;c.appendChild(el('p','ans-p')).textContent=l}});
   if(j.articles&&j.articles.length){c.appendChild(el('h4','ans-h','Related Guides'));var l=el('ul','ans-arts');j.articles.forEach(function(a){var li=el('li'),an=el('a');an.href=a.p+'/';an.textContent=a.t;li.appendChild(an);l.appendChild(li)});c.appendChild(l)}
-  var help=el('div','ans-help','<h4>Want Help With Your Situation?</h4><div class="ans-btns"><a class="pill" href="/get-help/" data-expert>Chat With an Expert</a><a class="pill alt" href="'+(document.getElementById('guide')?'#guide':'/get-help/#guide')+'">Get My Guide</a></div>');c.appendChild(help);
+  var help=j.partner?el('div','ans-help','<h4>Ready To Apply?</h4><div class="ans-btns"><a class="pill" href="/become-a-trusted-partner/">Learn About Becoming an HFS Trusted Partner</a></div>'):el('div','ans-help','<h4>Want Help With Your Situation?</h4><div class="ans-btns"><a class="pill" href="/get-help/" data-expert>Chat With an Expert</a><a class="pill alt" href="'+(document.getElementById('guide')?'#guide':'/get-help/#guide')+'">Get My Guide</a></div>');c.appendChild(help);
   var meta=el('div','ans-meta');
   var up=el('button','ans-th','<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11v9H4v-9zM7 11l4-8a2 2 0 012 2v4h5.5a2 2 0 012 2.3l-1.2 7a2 2 0 01-2 1.7H7"/></svg>');up.type='button';up.setAttribute('aria-label','Helpful');
   var dn=el('button','ans-th dn','<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 13V4h3v9zM17 13l-4 8a2 2 0 01-2-2v-4H5.5a2 2 0 01-2-2.3l1.2-7A2 2 0 016.7 5H17"/></svg>');dn.type='button';dn.setAttribute('aria-label','Not helpful');
@@ -153,9 +172,9 @@ function HFSAsk(q,page,out){out.hidden=true;chatOpen(q,page)}
 function inlineAsk(q,out,fallback){out.hidden=false;out.className='ai-ans';out.innerHTML='<div class="loading" role="status"><span class="spin"></span><span class="lt">Reading this page</span></div>';
   fetch(H.ai_endpoint,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:q,page:location.pathname,hp:hp.value,elapsed_ms:Date.now()-T0})})
    .then(function(r){return r.json().then(function(j){return {s:r.status,j:j}},function(){return {s:r.status,j:null}})})
-   .then(function(x){var j=x.j;if(!j||x.s===404||x.s===405||(!j.answer&&!j.locked)){fallback();return}
+   .then(function(x){var j=x.j;if(!j||x.s===404||x.s===405||(!j.answer&&!j.locked)){teamForm(out,q);return}
      if(j.locked){chatLocked(out,j);return}
-     chatRender(out,j,q)}).catch(function(){fallback()})}
+     chatRender(out,j,q)}).catch(function(){teamForm(out,q)})}
 var AIG=null;
 function aiGate(j){
   if(!AIG){AIG=document.createElement('div');AIG.className='gate';AIG.hidden=true;
@@ -222,9 +241,10 @@ if(as){
       Q[n][1].forEach(function(o){var b=document.createElement('button');b.type='button';b.className='opt';b.textContent=o;b.onclick=function(){ans[Q[n][0]]=o;if(n===0)Q=[ROLEQ].concat(o==='Tenant'?QT:QO);if(Q[n][0]==='Did you have renters insurance?'&&o==='Yes')Q.splice(n+1,0,CFQ,WHQ);n++;show()};box.appendChild(b)});
     }else{
       box.innerHTML='<h2 style="font-size:22px;margin:0 0 6px">Where should we send your next steps?</h2><p style="color:#4d5b78;margin:0 0 14px">Your answers are used only to tailor your guide.</p><form id="af" novalidate><div class="f"><label for="an">First name</label><input id="an" type="text" autocomplete="given-name"></div><div class="f"><label for="ae">Email</label><input id="ae" type="email" autocomplete="email"></div><div class="f"><label for="aph">Phone</label><input id="aph" type="tel" inputmode="tel" autocomplete="tel" placeholder="(203) 555-0123"></div><div class="f"><label for="az">Property address where the fire happened</label><input id="az" type="text" autocomplete="street-address" placeholder="Street, city, state, ZIP"></div><div class="f"><label for="asv">What service(s) could we offer that would be helpful to fire victims? (optional)</label><textarea id="asv" rows="3" maxlength="600" placeholder="Tell us what would help most." style="width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid #c9d1dd;border-radius:8px"></textarea></div><div data-ts></div><label class="consent"><input type="checkbox" id="ac"><span>I agree that House Fire Solutions may contact me by phone, text and email about my request and related fire recovery information. Message and data rates may apply. I can opt out at any time.</span></label><p class="err" id="aer" role="alert"></p><button class="pill" type="submit" style="width:100%;height:48px">Get My Next Steps</button></form>';
-      $$('input[type=tel]',box).forEach(fmtPhone);if(window.hfsTs)hfsTs();$('#af').onsubmit=function(e){e.preventDefault();var em=$('#ae').value.trim(),er=$('#aer');
+      $$('input[type=tel]',box).forEach(fmtPhone);RB.svc('as',$('#af'));if(window.hfsTs)hfsTs();$('#af').onsubmit=function(e){e.preventDefault();var em=$('#ae').value.trim(),er=$('#aer');
         if(!checkLead({name:$('#an').value,email:em,phone:$('#aph').value,address:$('#az').value,consent:$('#ac').checked},er))return;
         var isT=ans[ROLEQ[0]]==='Tenant',rb={role:isT?'Tenant':'Homeowner / Property Owner'};if(isT){rb.need_rental=ans[QT[0][0]];rb.renters_insurance=ans[QT[1][0]];if(ans[CFQ[0]]){rb.claim_filed=ans[CFQ[0]];rb.wants_claim_help=ans[WHQ[0]]}}
+        var os0=RB.svcGet('as',$('#af'));if(os0)rb.other_services=os0;
         post(as.getAttribute('data-action')||H.form_action,RB.fill({type:'assessment',name:$('#an').value,email:em,phone:$('#aph').value,property_address:$('#az').value,answers:Object.assign({},ans,{service_ideas:$('#asv').value.trim().slice(0,600)}),consent:true},rb),function(ok){
           if(ok){pr.style.width='100%';box.innerHTML='<div class="ok"><b>Thank you.</b> Your personalized next steps are on their way.</div>'}else er.textContent='Something went wrong. Please try again.'})};
     }
@@ -387,8 +407,8 @@ document.getElementById('gsub').addEventListener('click',function(){
   data.answers=ans;ans.service_ideas=(document.getElementById('gsv').value||'').trim().slice(0,600);if(mode==='tool'){data.tool=nm}RB.fill(data,rb);
   var btn=this;btn.disabled=true;
   function done(){document.getElementById('gate-form').hidden=true;document.getElementById('gate-ok').hidden=false;var a=document.getElementById('gate-dl');
-    if(mode==='tool'){document.getElementById('gate-okt').textContent='Request received';document.getElementById('gate-okp').textContent=doneMsg;a.hidden=true}
-    else{a.hidden=false;a.href=file;try{a.click()}catch(e){}}btn.disabled=false}
+    if(mode==='tool'){document.getElementById('gate-okt').textContent='Request received';document.getElementById('gate-okp').textContent=doneMsg;a.hidden=false;a.removeAttribute('download');a.href='/services/';a.textContent='Learn Other Ways We Can Help You After a Fire'}
+    else{a.hidden=false;a.href=file;document.getElementById('gate-more').hidden=false;try{a.click()}catch(e){}}btn.disabled=false}
   V.post(H.form_action,data,function(ok,why){btn.disabled=false;if(ok)done();else er.textContent=why==='verify'?'Please complete the security check.':'Something went wrong. Please try again.'});
 });
 })();
