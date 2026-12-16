@@ -15,7 +15,7 @@ function post(action,data,cb,noTs){
   if(H.turnstile_key&&!TSTOK&&!noTs){cb(false,'verify');return}
   data.elapsed_ms=Date.now()-T0;data.page=data.page||location.pathname;if(H.turnstile_key)data.turnstile_token=TSTOK;
   if(!action){cb(true,'demo');return}
-  fetch(action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(r){tsReset();cb(r.ok)}).catch(function(){cb(false)});
+  fetch(action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(r){tsReset();return r.ok},function(){return false}).then(function(ok){cb(ok)});
 }
 var EMAIL=/^[^@\s'"<>()]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 var FAKEMAIL=/^(test|asdf|qwer|fake|none|no|na|abc)[^@]*@|@(example|test|mailinator|tempmail|guerrillamail|10minutemail|yopmail|trashmail)\./i;
@@ -408,7 +408,7 @@ document.getElementById('gsub').addEventListener('click',function(){
   var btn=this;btn.disabled=true;
   function done(){document.getElementById('gate-form').hidden=true;document.getElementById('gate-ok').hidden=false;var a=document.getElementById('gate-dl');
     if(mode==='tool'){document.getElementById('gate-okt').textContent='Request received';document.getElementById('gate-okp').textContent=doneMsg;a.hidden=false;a.removeAttribute('download');a.href='/services/';a.textContent='Learn Other Ways We Can Help You After a Fire'}
-    else{a.hidden=false;a.href=file;document.getElementById('gate-more').hidden=false;try{a.click()}catch(e){}}btn.disabled=false}
+    else{a.hidden=false;a.href=file;var gm=document.getElementById('gate-more');if(gm)gm.hidden=false;try{a.click()}catch(e){}}btn.disabled=false}
   V.post(H.form_action,data,function(ok,why){btn.disabled=false;if(ok)done();else er.textContent=why==='verify'?'Please complete the security check.':'Something went wrong. Please try again.'});
 });
 })();
