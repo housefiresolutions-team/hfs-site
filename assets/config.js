@@ -1,1 +1,1 @@
-window.HFS={"form_action": "/api/lead", "ai_endpoint": "/api/ask", "turnstile_key": "0x4AAAAAAGv_2G4A4naJjwHY", "skool_url": "https://www.skool.com/house-fire-recovery-community", "consult_url": "/assessment/", "phone_tel": "8669341703"};
+window.HFS={"form_action": "/api/lead", "ai_endpoint": "/api/ask", "turnstile_key": "0x4AAAAAAGv_2G4A4naJjwHY", "skool_url": "https://www.skool.com/house-fire-recovery-community", "consult_url": "/get-help/?service=consult", "phone_tel": "8669341703"};

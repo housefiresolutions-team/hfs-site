@@ -12,27 +12,29 @@ Promise.all([fetch('/assets/geo.json').then(function(r){return r.json()}),LS.get
  var city=LS.get('hfs_geo_state')?'':slug(loc.city);
  render(G,sk,city,loc.city)});
 function render(G,sk,cityKey,cityName){
+ var st=document.createElement('style');st.textContent='#geo-box{margin:12px 0 14px;position:relative;font:14px/1.4 Inter,system-ui,sans-serif;color:#0f1d3d}.geo-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:9px 36px 9px 12px;border:1px solid #dbe6f0;border-radius:14px;background:linear-gradient(90deg,#f6fafd,#fff);box-shadow:0 1px 2px rgba(15,29,61,.04)}.geo-pin{flex:none;width:28px;height:28px;border-radius:50%;background:#e3f2f9;display:grid;place-items:center}.geo-t{font-weight:600;color:#33425e;margin-right:2px}.geo-c{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid #cfe0ee;color:#05299b;font-weight:700;font-size:13.5px;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:border-color .15s,background .15s,transform .15s}.geo-c:hover{border-color:#076fa3;background:#eef6fb;transform:translateY(-1px)}.geo-c:focus-visible,.geo-sel:focus-visible,.geo-x:focus-visible{outline:3px solid #0f1d3d;outline-offset:2px}.geo-sel{font:600 13px Inter,system-ui,sans-serif;color:#4d5b78;background:transparent;border:0;border-bottom:1px dashed #9db3c9;padding:2px 2px;cursor:pointer;width:auto;max-width:86px;margin-left:auto;font-size:12.5px}.geo-x{position:absolute;top:50%;right:8px;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:none;color:#6a768e;font-size:18px;line-height:1;cursor:pointer}.geo-x:hover{background:#eef3f7;color:#0f1d3d}@media(max-width:600px){.geo-t{flex:1 1 100%}.geo-c{white-space:normal}}@media(prefers-reduced-motion:reduce){.geo-c{transition:none}.geo-c:hover{transform:none}}';document.head.appendChild(st);
  var box=document.createElement('aside');box.id='geo-box';box.setAttribute('aria-label','Local resources');
- box.style.cssText='margin:14px 0 18px;padding:12px 36px 12px 14px;border:1px solid #cfe0ee;background:#f3f9fd;border-radius:12px;font:14px/1.45 Inter,system-ui,sans-serif;color:#0f1d3d;position:relative';
- var opts='<option value="">Choose your state</option>'+Object.keys(G.s).sort().map(function(k){return'<option value="'+k+'"'+(k===sk?' selected':'')+'>'+esc(G.s[k].n)+'</option>'}).join('');
- var sel='<label style="font-size:13px;color:#4d5b78">Not there? <select id="geo-sel" style="font:inherit;padding:3px 6px;border:1px solid #c9d1dd;border-radius:6px;color:#0f1d3d;background:#fff">'+opts+'</select></label>';
+ var pin='<span class="geo-pin" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#076fa3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 10-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>';
+ var opts='<option value="">'+(sk&&G.s[sk]?'Change':'Choose your state')+'</option>'+Object.keys(G.s).sort().map(function(k){return'<option value="'+k+'">'+esc(G.s[k].n)+'</option>'}).join('');
+ function sel(lbl){return'<select id="geo-sel" class="geo-sel" aria-label="'+lbl+'">'+opts+'</select>'}
  var S=sk&&G.s[sk];
  if(!S){ if(LS.get('hfs_geo_x')==='1')return;
-  box.innerHTML='<b>Want local help?</b> Tell us your state and we will point you to guides for where you live. '+sel+close();attach();return}
- var here=path.indexOf('/'+sk+'/')>-1;
+  box.innerHTML='<div class="geo-r">'+pin+'<span class="geo-t">Get local fire-recovery help</span>'+sel('Choose your state')+close()+'</div>';attach();return}
  var C=cityKey&&S.cities[cityKey];var picks=[];
  function add(p){if(p&&path!==p[1]&&!picks.some(function(x){return x[1]===p[1]}))picks.push(p)}
+ /* city first, then the state resource, then one topic-matched local guide */
+ if(C&&C.p&&C.p[0]&&C.p[0][0]==='hub')picks.push([ 'city',C.p[0][1],C.n+' resources' ]);
+ S.p.filter(function(p){return p[0]==='state'}).forEach(function(p){if(path!==p[1])picks.push(['state',p[1],S.n+' fire recovery hub'])});
  var pool=(C?C.p:[]).concat(S.p);
- pool.filter(function(p){return topic&&p[0]===topic}).forEach(add);pool.forEach(add);
- if(here&&!C){ /* already on a page for this state */ }
+ pool.filter(function(p){return topic&&p[0]===topic&&p[0]!=='state'}).forEach(function(p){if(path!==p[1]&&!picks.some(function(x){return x[1]===p[1]}))picks.push(p)});
+ if(!picks.length){pool.forEach(add)}
  if(!picks.length)return;
- picks=picks.slice(0,window.innerWidth<600?2:4);
- var where=C?C.n+', '+S.n:(cityName&&!LS.get('hfs_geo_state')?S.n:S.n);
- box.innerHTML='<b>Reading from '+esc(S.n)+'?</b> We have local guides for '+esc(where)+':<ul style="margin:6px 0 8px 18px;padding:0">'+picks.map(function(p){return'<li style="margin:3px 0"><a href="'+p[1]+'" style="color:#076fa3;font-weight:600">'+esc(p[2])+'</a></li>'}).join('')+'</ul>'+sel+close();
+ picks=picks.slice(0,window.innerWidth<600?2:3);
+ box.innerHTML='<div class="geo-r">'+pin+'<span class="geo-t">Local help for '+esc(S.n)+'</span>'+picks.map(function(p){return'<a class="geo-c" href="'+p[1]+'" title="'+esc(p[2])+'">'+esc(p[2].length>46?p[2].slice(0,44).replace(/\s+\S*$/,'')+'\u2026':p[2])+' <span aria-hidden="true">\u2192</span></a>'}).join('')+sel('Change state')+close()+'</div>';
  attach();
- function attach(){h1.parentNode.insertBefore(box,h1.nextSibling);
+ function attach(){var share=document.querySelector('.hfs-share'),by=document.querySelector('main p.by,p.by'),at=share||by||h1;at.parentNode.insertBefore(box,at.nextSibling);
   var s=box.querySelector('#geo-sel');if(s)s.addEventListener('change',function(){if(s.value){LS.set('hfs_geo_state',s.value);location.reload()}});
   var x=box.querySelector('.geo-x');if(x)x.addEventListener('click',function(){box.remove();LS.set('hfs_geo_x','1')});}
- function close(){return'<button type="button" class="geo-x" aria-label="Dismiss" style="position:absolute;top:6px;right:10px;border:0;background:none;font-size:20px;color:#4d5b78;cursor:pointer">&times;</button>'}
+ function close(){return'<button type="button" class="geo-x" aria-label="Dismiss local resources">&times;</button>'}
 }
 })();

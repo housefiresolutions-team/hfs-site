@@ -19,6 +19,7 @@ function render(){var k=st.value;if(!k){s2.classList.add('gh-hide');s3.classList
 st.addEventListener('change',render);
 cards.forEach(function(c){c.addEventListener('change',function(){c.classList.toggle('on',c.querySelector('input').checked)})});
 function bindGoals(){[].forEach.call(document.querySelectorAll('#gh-gs .gh-goal'),function(g){g.addEventListener('change',function(){[].forEach.call(document.querySelectorAll('#gh-gs .gh-goal'),function(x){x.classList.toggle('on',x.querySelector('input').checked)})})})}bindGoals();
+(function(){var c=$('gh-c'),l=c&&c.closest('label');if(l&&!$('gh-st'))l.insertAdjacentHTML('beforebegin',RB().stHtml('gh'))})();
 (function(){var w=$('gh-tqw');w.classList.remove('gh-hide');w.innerHTML=RB().tenant('gh');RB().wire('gh',document)})();
 setRole('owner');
 var q=new URLSearchParams(location.search);
@@ -36,7 +37,7 @@ $('gh-form').addEventListener('submit',function(ev){ev.preventDefault();
  var v={name:$('gh-n').value,email:$('gh-e').value.trim(),phone:p.value,address:$('gh-a').value,consent:$('gh-c').checked};
  if(!v.name.trim()){er.textContent='Please enter your first name.';return}
  var rb=RB().get('gh',document,er,role==='tenant'?'Tenant':'Homeowner / Property Owner');if(!rb)return;
- if(!$('gh-d').value){er.textContent='Please enter when the fire happened (an estimate is fine).';return}
+ if(!$('gh-d').value){er.textContent='Please enter when the fire happened (an estimate is fine).';return} var _t=new Date(),_ts=_t.getFullYear()+'-'+('0'+(_t.getMonth()+1)).slice(-2)+'-'+('0'+_t.getDate()).slice(-2);if($('gh-d').value>_ts){er.textContent='The fire date cannot be in the future. Please check the date.';$('gh-d').focus();return}
  var gl=document.querySelector('input[name=goal]:checked');
  if(!V.checkLead(v,er))return;
  if(!gl){er.textContent=role==='tenant'?'Please choose your goal.':'Please choose your goal with the property.';return}

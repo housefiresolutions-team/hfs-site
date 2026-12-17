@@ -1,0 +1,14 @@
+/* Quiet share / bookmark row under the byline. No tracking, no third-party scripts. */
+(function(){
+var by=document.querySelector('main p.by,p.by');if(!by||document.querySelector('.hfs-share'))return;
+var can=document.querySelector('link[rel=canonical]'),url=(can&&can.href)||(location.origin+location.pathname);
+var st=document.createElement('style');st.textContent='.hfs-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px;font:600 13px/1 Inter,system-ui,sans-serif}.hfs-share a,.hfs-share button{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border:1px solid #d5dde8;border-radius:999px;background:#fff;color:#33425e;font:inherit;text-decoration:none;cursor:pointer;transition:border-color .15s,background .15s,color .15s}.hfs-share a:hover,.hfs-share button:hover{border-color:#076fa3;background:#f3f9fd;color:#05299b}.hfs-share a:focus-visible,.hfs-share button:focus-visible{outline:3px solid #0f1d3d;outline-offset:2px}.hfs-share svg{flex:none}.hfs-sh-note{font-weight:500;color:#4d5b78;font-size:13px}@media(prefers-reduced-motion:reduce){.hfs-share a,.hfs-share button{transition:none}}';document.head.appendChild(st);
+var w=document.createElement('div');w.className='hfs-share';w.setAttribute('role','group');w.setAttribute('aria-label','Share or save this page');
+w.innerHTML='<a href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url)+'" target="_blank" rel="noopener noreferrer"><svg width="15" height="15" viewBox="0 0 24 24" fill="#1877f2" aria-hidden="true"><path d="M22 12a10 10 0 10-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.3v7A10 10 0 0022 12z"/></svg>Share on Facebook<span class="sr-only"> (opens in a new window)</span></a><button type="button" id="hfs-bm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 011 1v17l-7-4-7 4V4a1 1 0 011-1z"/></svg>Save this page</button><span class="hfs-sh-note" id="hfs-sh-n" role="status" aria-live="polite"></span>';
+by.parentNode.insertBefore(w,by.nextSibling);
+var fb=w.querySelector('a');fb.addEventListener('click',function(e){e.preventDefault();window.open(fb.href,'fbshare','noopener,noreferrer,width=620,height=560')});
+w.querySelector('#hfs-bm').addEventListener('click',function(){
+ var n=document.getElementById('hfs-sh-n'),mac=/Mac|iPhone|iPad/i.test(navigator.platform||navigator.userAgent||''),touch=matchMedia&&matchMedia('(pointer:coarse)').matches;
+ n.textContent=touch?'Tap your browser\u2019s share or menu button, then choose Add Bookmark.':'Press '+(mac?'\u2318 + D':'Ctrl + D')+' to bookmark this page.';
+ clearTimeout(n._t);n._t=setTimeout(function(){n.textContent=''},9000)});
+})();
