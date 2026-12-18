@@ -105,7 +105,7 @@ const PARTNER_ANSWER = [
 async function ask(req, env, ectx) {
   const { vid, ip, setc } = await who(req, env);
   let b; try { b = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, setc); }
-  if (b.hp || num(b.elapsed_ms, 0) < 2000) return json({ error: 'Please try again.' }, 400, setc);
+  if (b.hp) return json({ error: 'Please try again.' }, 400, setc);
   const q = clip(b.q, 500).trim();
   if (q.length < 3) return json({ error: 'Please type a question.' }, 400, setc);
   if (partnerIntent(q)) {
@@ -188,7 +188,8 @@ Rules:
 async function intake(req, env, ctx) {
   const { vid, ip, setc } = await who(req, env);
   let b; try { b = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, setc); }
-  if (b.hp || num(b.elapsed_ms, 0) < 2000) return json({ ok: true }, 200, setc);
+  if (b.hp) return json({ ok: true }, 200, setc);
+  if (num(b.elapsed_ms, 0) < 1000) return json({ error: 'Please wait a moment and try again.' }, 400, setc);
   if (!env.ANTHROPIC_API_KEY) return json({ error: 'unavailable' }, 503, setc);
   const since = new Date(Date.now() - 864e5).toISOString();
   const n = (await env.DB.prepare("SELECT COUNT(*) c FROM questions WHERE ip_hash=? AND page='/intake' AND ts>=?").bind(ip, since).first()).c;
@@ -308,7 +309,8 @@ async function insertLead(env, row) {
 async function lead(req, env, ctx) {
   const { vid, ip, setc } = await who(req, env);
   let b; try { b = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, setc); }
-  if (b.hp || b.company_website || num(b.elapsed_ms, 0) < 2000) return json({ ok: true }, 200, setc); // silent drop for bots
+  if (b.hp || b.company_website) return json({ ok: true }, 200, setc); // honeypot: bots only
+  const fastSubmit = num(b.elapsed_ms, 0) < 2000; // kept and flagged, never dropped silently (QA M-1.1)
   if (b.consent !== true && b.consent !== 'true') return json({ errors: { consent: 'Please agree to be contacted so we can send your request.' }, error: 'Please agree to be contacted so we can send your request.' }, 400, setc);
   const type = clip(b.type, 40) || 'form', callback = type === 'callback-request';
   const email = clip(b.email, 120).trim();
@@ -350,7 +352,7 @@ async function lead(req, env, ctx) {
   const rec = { type, name: clip(b.name, 80), email, phone: clip(b.phone, 30), property_address: clip(addr, 200), page: clip(b.page, 200), asset: clip(b.asset || b.tool, 120), stages: clip(Array.isArray(b.stages) ? b.stages.join('; ') : b.stages, 300), partner_share_permission: (b.answers && b.answers.partner_share_permission === 'yes') ? 'yes' : '' };
   const ghl = 'none';
   const fresh = await insertLead(env, { ts: new Date().toISOString(), vid, ip, type: rec.type, name: rec.name, email: rec.email, phone: rec.phone, addr: rec.property_address, page: rec.page, asset: rec.asset,
-    payload: clip(JSON.stringify({ answers: b.answers || null, situation: b.situation || null, visitor_state: (req.cf && req.cf.country === 'US' && req.cf.regionCode) || null }), /^partner-/.test(rec.type) ? 6000 : 1500), ghl, conv, attr, needs });
+    payload: clip(JSON.stringify({ answers: b.answers || null, situation: b.situation || null, review: fastSubmit ? 'fast_submit' : undefined, visitor_state: (req.cf && req.cf.country === 'US' && req.cf.regionCode) || null }), /^partner-/.test(rec.type) ? 6000 : 1500), ghl, conv, attr, needs });
   if (!fresh) return json({ ok: true, duplicate: true, routes: needRoutes(needs, '') }, 200, setc);
   b._needs = needs || [];
   let cid = null;
@@ -377,7 +379,7 @@ const FACT_KEYS = { role: 'enum:Homeowner|Tenant|Landlord|Other', first_name: 'n
 const CONTACT_KEYS = { name: 'name', email: 'email', phone: 'phone', address: 'address' }; // only ever set from a submitted form
 function cleanFact(k, v) {
   const t = FACT_KEYS[k] || CONTACT_KEYS[k]; if (!t) return null; v = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim(); if (!v) return null;
-  if (t === 'name') return /^[A-Za-z][A-Za-z .'\-]{1,59}$/.test(v) ? v : null;
+  if (t === 'name') return /^\p{L}[\p{L}\p{M} .'\-]{1,59}$/u.test(v) ? v : null;
   if (t === 'state') return /^[A-Z]{2}$/.test(v) ? v : null;
   if (t === 'zip') return /^\d{5}$/.test(v) ? v : null;
   if (t === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
@@ -729,7 +731,8 @@ async function eventApi(req, env) {
 async function authRequest(req, env) {
   if (!authOn(env)) return json({ error: 'sign-in-not-enabled' }, 503);
   const { ip, setc } = await who(req, env); let b; try { b = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, setc); }
-  if (b.hp || num(b.elapsed_ms, 0) < 2000) return json({ ok: true }, 200, setc);
+  if (b.hp) return json({ ok: true }, 200, setc);
+  if (num(b.elapsed_ms, 0) < 1000) return json({ error: 'Please wait a moment and try again.' }, 400, setc);
   const email = clip(b.email, 120).trim().toLowerCase(); if (!EMAIL.test(email) || FAKE.test(email)) return json({ error: 'Please enter a valid email address.' }, 400, setc);
   const since = new Date(Date.now() - 36e5).toISOString();
   const n = (await env.DB.prepare('SELECT COUNT(*) c FROM auth_tokens WHERE email=? AND expires>?').bind(email, since).first()).c;
@@ -796,7 +799,7 @@ async function gatedDownload(req, env) {
   let ok = false;
   if (vid && /^[0-9a-f-]{36}$/.test(vid)) { try { ok = (await knownVisitor(env, vid)).known; } catch (e) { ok = true; } } // database trouble: let the download through rather than strand a customer
   if (!ok) {
-    let back = '/tools/';
+    let back = '/tools-checklist/';
     try { const r = new URL(req.headers.get('Referer') || ''); if (r.host === new URL(req.url).host && /^\/[a-z0-9\/-]*$/.test(r.pathname) && !GATED_FILE(r.pathname)) back = r.pathname; } catch (e) {}
     return secure(new Response(null, { status: 302, headers: { location: back, 'cache-control': 'no-store' } }));
   }
@@ -832,6 +835,8 @@ async function handle(req, env, ctx) {
   {
     const u = new URL(req.url);
     if ((req.method === 'GET' || req.method === 'HEAD') && GATED_FILE(u.pathname)) return await gatedDownload(req, env);
+    if ((req.method === 'GET' || req.method === 'HEAD') && (u.pathname === '/404' || u.pathname === '/404/')) { // the not-found page itself is not a page (QA M-8.3)
+      const r = await env.ASSETS.fetch(new Request(new URL('/404', req.url), req)); const out = new Response(req.method === 'HEAD' ? null : r.body, { status: 404, headers: r.headers }); out.headers.set('X-Robots-Tag', 'noindex'); return secure(out); }
     // The worker sees every request, and Pages does not apply _redirects to worker-served requests, so old-URL 301s are done here too.
     if ((req.method === 'GET' || req.method === 'HEAD') && !u.pathname.startsWith('/api/')) {
       if (u.hostname === 'www.' + CANON) return moved('https://' + CANON + u.pathname + u.search);
