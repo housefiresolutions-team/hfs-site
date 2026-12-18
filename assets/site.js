@@ -1,4 +1,3 @@
-/*hfs-pv*/if(/(^|\.)hfs-staging\.pages\.dev$/.test(location.hostname)&&!/[?&]pv=0/.test(location.search))document.documentElement.classList.add('hfs-pv');
 (function(){
 'use strict';
 var H=window.HFS||{};var $=function(s,r){return (r||document).querySelector(s)};var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
