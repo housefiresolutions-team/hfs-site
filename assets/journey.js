@@ -81,7 +81,7 @@ document.addEventListener('submit',function(e){var f=e.target;var i=f.querySelec
 function footer(ans,q){if(!N||ans.getAttribute('data-hfs-foot'))return;var txt=(ans.textContent||'').trim();
   if(txt.length<60||ans.querySelector('.loading,.spin,form,.team-ask,.ag-form'))return;  // not finished, or a form (limit/handoff) is showing
   ans.setAttribute('data-hfs-foot','1');var c=N.classify(q||txt.slice(0,300));
-  var box=document.createElement('div');box.className='ai-foot';ans.appendChild(box);
+  var box=document.createElement('div');box.className='ai-foot';/* in the chat window an answer is a row (avatar + text): the box goes under the text, not beside it */(ans.classList.contains('msg-a')&&ans.querySelector('.msg-c')||ans).appendChild(box);
   inv(function(I){try{fill(I)}catch(e){box.remove()}});function fill(I){var rec=N.recommend(I,{phase:c.phase,topics:c.topics,safety:c.safety,used:used([path]),state:locState(),type:'guide'});var p=rec.primary;var h='';
     if(c.safety)h+='<p class="ai-safe">If anyone is hurt or in danger, call 911 first.</p>';
     if(p)h+='<div class="ai-next"><span>Your next step</span><a href="'+esc(p.id)+'" data-ai="next">'+esc(N.ACTION[p.p!=null?p.p:(c.phase||0)])+': '+esc(p.title)+'</a></div>';
