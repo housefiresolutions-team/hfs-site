@@ -1,3 +1,4 @@
+/*hfs-pv*/if(/(^|\.)hfs-staging\.pages\.dev$/.test(location.hostname)&&!/[?&]pv=0/.test(location.search))document.documentElement.classList.add('hfs-pv');
 (function(){
 'use strict';
 var H=window.HFS||{};var $=function(s,r){return (r||document).querySelector(s)};var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
@@ -42,7 +43,7 @@ function checkLead(v,er){ /* v: {name,email,phone,address,consent} -> true if ok
 var RBS='width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:1.5px solid #cdd6e4;border-radius:8px;background:#fff;color:#0f1d3d';
 function rbSel(id,label,opts){return '<div class="f rbq" style="margin-bottom:12px"><label for="'+id+'" style="display:block;font-weight:600;font-size:14px;color:#0f1d3d;margin-bottom:6px">'+label+'</label><select id="'+id+'" style="'+RBS+'"><option value="">Select…</option>'+opts.map(function(o){return'<option>'+o+'</option>'}).join('')+'</select></div>'}
 var RB={
- tenant:function(p){return '<div id="'+p+'-tq" hidden>'+rbSel(p+'-nr','Do you need help finding a new rental?',['Yes','No'])+rbSel(p+'-ri','Did you have renters insurance?',['Yes','No','Not sure'])+'<div id="'+p+'-ri2" hidden>'+rbSel(p+'-cf','Did you file a claim?',['Yes','No'])+rbSel(p+'-wh','Would you like help understanding and best maximizing your claim?',['Yes','No'])+'</div></div>'},
+ tenant:function(p){return '<div id="'+p+'-tq" hidden>'+rbSel(p+'-nr','Do you need a new place to live?',['Yes','No'])+rbSel(p+'-ri','Did you have renters insurance?',['Yes','No','Not sure'])+'<div id="'+p+'-ri2" hidden>'+rbSel(p+'-cf','Did you file a claim?',['Yes','No'])+rbSel(p+'-wh','Would you like help understanding and best maximizing your claim?',['Yes','No'])+'</div></div>'},
  html:function(p){return rbSel(p+'-role','Are you a renter or a homeowner / property owner?',['Homeowner / Property Owner','Renter'])+RB.tenant(p)},
  wire:function(p,root){var g=function(s){return root.querySelector('#'+p+s)},r=g('-role'),ri=g('-ri');
   if(r)r.addEventListener('change',function(){g('-tq').hidden=r.value!=='Renter'});
@@ -60,7 +61,7 @@ var RB={
   if(!role){er.textContent='Please tell us if you are a tenant or a homeowner / property owner.';return null}
   var o={role:role==='Renter'||role==='Tenant'?'Tenant':'Homeowner / Property Owner'};
   if(o.role==='Tenant'){
-   if(!g('-nr')){er.textContent='Please tell us if you need help finding a new rental.';return null}
+   if(!g('-nr')){er.textContent='Please tell us if you need a new place to live.';return null}
    if(!g('-ri')){er.textContent='Please tell us if you had renters insurance.';return null}
    o.need_rental=g('-nr');o.renters_insurance=g('-ri');
    if(o.renters_insurance==='Yes'){
@@ -291,7 +292,7 @@ if(hq)hq.addEventListener('input',function(){var v=hq.value.toLowerCase();$$('.h
 var as=$('#assess');
 if(as){
   var ROLEQ=['Are you a tenant, a homeowner, or a landlord?',['Homeowner / Property Owner','Tenant','Landlord / Property Manager']],
-  QT=[['Do you need help finding a new rental?',['Yes','No']],['Did you have renters insurance?',['Yes','No','Not sure']]],
+  QT=[['Do you need a new place to live?',['Yes','No']],['Did you have renters insurance?',['Yes','No','Not sure']]],
   CFQ=['Did you file a claim?',['Yes','No']],WHQ=['Would you like help understanding and best maximizing your claim?',['Yes','No']],
   QO=[
    ['Where are you in the process?',['The fire just happened','I am dealing with insurance','I am deciding whether to rebuild or sell','I am already rebuilding']],

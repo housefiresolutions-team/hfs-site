@@ -116,6 +116,9 @@ async function ask(req, env, ectx) {
   // Question limits (protect API credits). Unknown visitors: FREE questions in total (per browser, and FREE*4 per IP).
   // Visitors who have submitted a form (email on file): KNOWN_DAILY questions per person per UTC day, counted across every
   // browser linked to the same customer, plus a per-IP daily cap. The site-wide DAILY_CAP below still applies to everyone.
+  // The same question again within 10 minutes (a retry after a dropped connection): send the saved answer, do not count it again.
+  { const again = await env.DB.prepare("SELECT id, answer FROM questions WHERE vid=? AND status='ok' AND question=? AND ts>=? ORDER BY id DESC LIMIT 1").bind(vid, q, new Date(Date.now() - 600000).toISOString()).first();
+    if (again && again.answer) return json({ id: again.id, answer: again.answer, articles: [], followups: [], partner: false, repeat: true, locked: false }, 200, setc); }
   const FREE = num(env.FREE_QUESTIONS, 2), KNOWN_DAILY = num(env.KNOWN_DAILY_QUESTIONS, 5);
   const today = new Date().toISOString().slice(0, 10);
   const kn = await knownVisitor(env, vid);
