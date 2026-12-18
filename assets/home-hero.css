@@ -1,0 +1,37 @@
+/* Homepage cards (Homepage Hero Update brief, Dec 18 2026). Built by build_audience.js.
+   Their own section right below the hero (owner's request); text and icons centered in each card.
+   White cards so the orange plan button in the hero stays the one strong color. */
+.hh-sec{background:#fff;padding:8px 24px 56px}
+.hh{margin:0 auto;max-width:1100px;text-align:center}
+.hh-g{margin:0 0 34px}
+.hh-g:last-child{margin-bottom:0}
+.hh-h{margin:0 0 16px;font:800 26px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.01em;color:#0f1d3d;text-align:center}
+.hh-grid{display:grid;gap:16px;list-style:none;margin:0;padding:0}
+.hh-help{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hh-stages{grid-template-columns:repeat(5,minmax(0,1fr))}
+.hh-grid>li{display:flex;min-width:0}
+.hh-c{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;width:100%;box-sizing:border-box;padding:22px 18px;border-radius:16px;
+  background:#fff;border:1px solid #dbe6ef;box-shadow:0 2px 10px rgba(15,29,61,.05);color:#0f1d3d;text-decoration:none;text-align:center;
+  font:inherit;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+.hh-c:hover{border-color:#9ec5df;box-shadow:0 8px 22px rgba(15,29,61,.10);transform:translateY(-2px)}
+.hh-c:focus-visible{outline:3px solid #076fa3;outline-offset:3px}
+.hh-ic{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#e6f2fa}
+.hh-ic svg{width:24px;height:24px;stroke:#076fa3;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hh-t{display:block;font-weight:800;font-size:18px;line-height:1.3;color:#0f1d3d}
+.hh-d{display:block;margin-top:4px;font-size:15px;line-height:1.45;color:#4d5b78}
+.hh-n{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#076fa3;white-space:nowrap}
+.hh-n b{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#e6f2fa;color:#05299b;font-size:18px;letter-spacing:0}
+.hh-stages .hh-c{gap:8px;padding:20px 14px}
+.hh-stages .hh-t{font-size:16.5px}
+.hh-stages .hh-d{font-size:14px}
+.hh-cta-note{margin:12px 0 0;color:#fff;font-size:15.5px;line-height:1.5}
+@media (max-width:960px){.hh-stages{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){
+  .hh-sec{padding:4px 16px 40px}
+  .hh-h{font-size:22px}
+  .hh-help{grid-template-columns:1fr}
+  .hh-stages{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hh-stages>li:last-child{grid-column:1/-1}
+  .hh-of{display:none}
+}
+@media (prefers-reduced-motion:reduce){.hh-c,.hh-c:hover{transition:none;transform:none}}

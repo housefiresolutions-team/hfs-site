@@ -1,0 +1,94 @@
+/* House Fire Solutions global header (CRO navigation, 2026-12-17). Written by tools/build_nav.js; behaviour in /assets/nav.js.
+   Visitor state lives on <html>: hn-plan (has a recovery plan), hn-auth (signed in). Set before paint from localStorage, then confirmed by /api/session.
+   Orange #ff9000 with navy text = the one acquisition CTA (7.3:1 contrast). Blue #076fa3 with white = customer actions (5.5:1). */
+header.hn{position:sticky;top:0;z-index:40;background:#fff;border-bottom:1px solid #e6ebf1}
+.hn-in{display:flex;align-items:center;gap:28px;min-height:76px;max-width:1240px;margin:0 auto;padding:0 24px;box-sizing:border-box}
+.hn-logo{display:flex;align-items:center;flex:0 0 auto}
+.hn-logo img{display:block;width:156px;height:auto}
+.hn-nav{flex:1 1 auto;min-width:0}
+.hn-nav>ul{list-style:none;display:flex;align-items:center;gap:6px;margin:0;padding:0}
+.hn-nav>ul>li{position:relative}
+.hn-link,.hn-btn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:#0f1d3d;font:600 15.5px/1 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.hn-link:hover,.hn-btn:hover,.hn-btn[aria-expanded="true"]{background:#f3f6fa;color:#05299b}
+.hn-btn:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+.hn-btn[aria-expanded="true"]:after{transform:translateY(1px) rotate(225deg)}
+.hn-menu{position:absolute;top:calc(100% + 6px);left:0;min-width:240px;margin:0;padding:6px;list-style:none;background:#fff;border:1px solid #e3e8ef;border-radius:12px;box-shadow:0 10px 24px rgba(15,29,61,.10);z-index:60}
+.hn-menu[hidden]{display:none}
+.hn-menu a,.hn-menu button{display:flex;align-items:center;width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border:0;border-radius:8px;background:none;color:#0f1d3d;font:500 15.5px/1.3 Inter,system-ui,sans-serif;text-decoration:none;text-align:left;cursor:pointer}
+.hn-menu a:hover,.hn-menu button:hover,.hn-menu a:focus-visible,.hn-menu button:focus-visible{background:#f1f8fb;color:#05299b}
+.hn-act{display:flex;align-items:center;gap:12px;flex:0 0 auto;margin-left:auto}
+/* desktop: menu centered on the page, logo left, buttons right (dashboard header and phones keep the simple row) */
+@media (min-width:961px){header.hn:not(.hn-dash) .hn-in{display:grid;grid-template-columns:1fr auto 1fr}header.hn:not(.hn-dash) .hn-logo{justify-self:start}header.hn:not(.hn-dash) .hn-nav{justify-self:center}header.hn:not(.hn-dash) .hn-act{justify-self:end;margin-left:0}}
+.hn-act .hn-dd{position:relative}
+.hn-act .hn-menu{left:auto;right:0;min-width:200px}
+.hn-signin{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid #9cc3dc;border-radius:999px;background:#fff;color:#05299b;font:600 15px/1 Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.hn-signin:hover{border-color:#076fa3;background:#f1f8fb}
+.hn-cta{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border-radius:999px;font:700 15.5px/1 Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap;transition:background-color .15s}
+.hn-free{background:#ff9000;color:#0f1d3d}
+.hn-free:hover{background:#ff5900;color:#0f1d3d}
+.hn-my,.hn-done{background:#076fa3;color:#fff}
+.hn-my:hover,.hn-done:hover{background:#05299b;color:#fff}
+.hn-cta .s{display:none}
+.hn-prof .hn-btn{border:1.5px solid #e3e8ef;border-radius:999px;padding:0 14px}
+.hn-burger{display:none;align-items:center;justify-content:center;width:46px;height:46px;flex:0 0 46px;border:1.5px solid #cdd6e4;border-radius:12px;background:#fff;color:#0f1d3d;cursor:pointer;padding:0}
+.hn-burger svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
+.hn-burger[aria-expanded="true"] .o,.hn-burger .x{display:none}.hn-burger[aria-expanded="true"] .x{display:block}
+.hn-mob{border-top:1px solid #e6ebf1;background:#fff;max-height:calc(100vh - 68px);overflow-y:auto;overscroll-behavior:contain}
+.hn-mob[hidden]{display:none}
+.hn-mob ul{list-style:none;margin:0;padding:0}
+.hn-mob>ul{padding:8px 16px 20px}
+.hn-mob>ul>li{border-bottom:1px solid #eef2f7}
+.hn-mob a,.hn-mob button{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;min-height:52px;padding:0 6px;border:0;background:none;color:#0f1d3d;font:600 17px/1.3 Inter,system-ui,sans-serif;text-decoration:none;text-align:left;cursor:pointer}
+.hn-mob .hn-acc>button:after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:6px;transition:transform .15s}
+.hn-mob .hn-acc>button[aria-expanded="true"]:after{transform:rotate(225deg)}
+.hn-mob .hn-acc ul{padding:0 0 8px 12px}
+.hn-mob .hn-acc ul a{min-height:48px;font-weight:500;font-size:16.5px;color:#1f2d4d}
+.hn-mob .hn-sub[hidden]{display:none}
+.hn-mob .hn-m-signin a{color:#05299b}
+.hn-link:focus-visible,.hn-btn:focus-visible,.hn-signin:focus-visible,.hn-cta:focus-visible,.hn-burger:focus-visible,.hn-mob a:focus-visible,.hn-mob button:focus-visible,.hn-logo:focus-visible{outline:3px solid #076fa3;outline-offset:2px}
+/* visitor states */
+.hn-my,.hn-done,.hn-prof,.hn-m-auth{display:none!important}
+html.hn-plan .hn-free{display:none!important}
+html.hn-plan .hn-my{display:inline-flex!important}
+html.hn-auth .hn-signin,html.hn-auth .hn-m-signin,html.hn-auth .hn-free{display:none!important}
+html.hn-auth .hn-prof{display:block!important}
+html.hn-auth .hn-m-auth{display:block!important}
+html.hn-auth:not(.hn-plan) .hn-done{display:inline-flex!important}
+/* dashboard: its own navigation lives in the page, so the header keeps only the logo and the account control */
+header.hn-dash .hn-nav,header.hn-dash .hn-cta,header.hn-dash .hn-burger{display:none!important}
+header.hn-dash .hn-back{display:inline-flex}
+.hn-back{display:none;align-items:center;min-height:44px;padding:0 6px;color:#3d4a66;font:600 15px/1 Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.hn-back:hover{color:#05299b;text-decoration:underline}
+@media (max-width:1080px){.hn-in{gap:16px}.hn-nav>ul{gap:2px}.hn-link,.hn-btn{padding:0 9px;font-size:15px}.hn-cta{padding:0 18px}.hn-signin{padding:0 14px}}
+@media (max-width:960px){
+  .hn-nav,.hn-signin,html .hn-act>.hn-prof{display:none!important}
+  .hn-burger{display:inline-flex}
+  .hn-in{min-height:68px;gap:10px;padding:0 16px}
+  .hn-act{gap:8px}
+  html.hn-auth header.hn-dash .hn-act>.hn-prof{display:block!important}
+  html:not(.hn-auth) header.hn-dash .hn-signin{display:inline-flex!important}
+}
+@media (max-width:420px){.hn-logo img{width:120px}.hn-cta{padding:0 14px;font-size:14.5px;min-height:44px}.hn-done .l{display:none}.hn-done .s{display:inline}}
+@media (max-width:350px){.hn-in{padding:0 10px;gap:6px}.hn-logo img{width:100px}.hn-cta{padding:0 11px;font-size:14px}.hn-free .l{display:none}.hn-free .s{display:inline}.hn-burger{width:44px;height:44px;flex-basis:44px}}
+@media (prefers-reduced-motion:reduce){.hn-btn:after,.hn-mob .hn-acc>button:after,.hn-cta{transition:none}}
+#ask{scroll-margin-top:96px}
+/* people who already sent a form or signed in never see the sidebar lead form again (nav.js adds a continuation card) */
+html.hn-lead aside #guide{display:none!important}
+.hn-known .pill{margin-top:4px}
+.hn-known .hn-known-l{margin:14px 0 0;font-size:15px}
+.hn-known[hidden]{display:none}
+/* Navigation, Tools & Checklists addendum (Dec 18 2026): the account area is Request Help until the separate app is live,
+   then Sign In (outlined) + Create Free Account (primary). These show for every visitor; no signed-in variant. */
+html .hn-act>.hn-req,html .hn-act>.hn-join{display:inline-flex!important}
+html .hn-act>.hn-signin.hn-app{display:inline-flex!important}
+.hn-mob .hn-m-join{border-bottom:0;padding:14px 0 4px}
+.hn-mob .hn-m-join a.hn-cta{display:flex!important;justify-content:center;border-radius:999px;color:#0f1d3d}
+.hn-mob .hn-m-join a.hn-cta:hover{color:#0f1d3d}
+.hn-req .l{display:inline!important}.hn-req .s{display:none!important}
+/* orange buttons (owner's request, Dec 18 2026): the "Get Help As An Owner" style from How It Works: deep orange gradient, white text, centered.
+   Only orange buttons: white and navy buttons and the small button on the orange stage bar keep their own look. .hfs-or marks buttons styled inline (build_audience.js). */
+.hn-free,.hn-mob .hn-m-join a.hn-cta,.pill:not(.alt):not(.dl-alt),.cta .pill:not(.alt),.ft-box .pill:not(.alt),.rc-cta .pill:not(.alt),.dl-btn:not(.dl-alt),.sv-btn,.cm-btn,.ah-b1,a.hfs-e-cta,.hfs-or,.xp-send,.xp-go,.ai-dock button{background:linear-gradient(180deg,#f27a12 0%,#d9560a 100%)!important;color:#fff!important;border:0!important;border-radius:12px!important;font-family:Inter,system-ui,sans-serif!important;font-weight:800!important;letter-spacing:.01em;text-align:center!important;justify-content:center!important;text-decoration:none!important;text-shadow:0 1px 1px rgba(120,40,0,.25);box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 6px 16px rgba(217,86,10,.32)!important;transition:transform .15s ease,box-shadow .15s ease}
+.hn-free:hover,.hn-mob .hn-m-join a.hn-cta:hover,.pill:not(.alt):not(.dl-alt):hover,.cta .pill:not(.alt):hover,.ft-box .pill:not(.alt):hover,.rc-cta .pill:not(.alt):hover,.dl-btn:not(.dl-alt):hover,.sv-btn:hover,.cm-btn:hover,.ah-b1:hover,a.hfs-e-cta:hover,.hfs-or:hover,.xp-send:hover,.xp-go:hover,.ai-dock button:hover{background:linear-gradient(180deg,#f58420 0%,#c94d07 100%)!important;color:#fff!important;transform:translateY(-1px);box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 10px 22px rgba(217,86,10,.4)!important}
+@media(prefers-reduced-motion:reduce){.hn-free:hover,.hn-mob .hn-m-join a.hn-cta:hover,.pill:not(.alt):not(.dl-alt):hover,.cta .pill:not(.alt):hover,.ft-box .pill:not(.alt):hover,.rc-cta .pill:not(.alt):hover,.dl-btn:not(.dl-alt):hover,.sv-btn:hover,.cm-btn:hover,.ah-b1:hover,a.hfs-e-cta:hover,.hfs-or:hover,.xp-send:hover,.xp-go:hover,.ai-dock button:hover{transform:none}}
+/* navy buttons keep their look: the dashboard buttons share the .pill class */
+.mr-main .pill:not(.alt){background:#076fa3!important;text-shadow:none;box-shadow:none!important}.mr-main .pill:not(.alt):hover{background:#05299b!important;transform:none}

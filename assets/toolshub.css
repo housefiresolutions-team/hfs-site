@@ -1,0 +1,39 @@
+/* Tools & Checklists hub (/tools-checklist/). Built by tools/build_toolshub.js. */
+.tc .wrap{max-width:1180px;margin:0 auto;padding:0 24px;box-sizing:border-box}
+.tc-hero{background:#f1f8fb;padding:44px 0 32px}
+.tc-hero h1{margin:0 0 10px;font-size:clamp(30px,4.4vw,44px);line-height:1.12;color:#0f1d3d;letter-spacing:-.02em}
+.tc-hero p{margin:0 0 20px;font-size:18px;color:#33506e;max-width:46em}
+.tc-search label{display:block;font-weight:700;color:#0f1d3d;margin:0 0 6px}
+.tc-search input{width:100%;max-width:520px;min-height:48px;box-sizing:border-box;padding:0 14px;border:1.5px solid #9cc3dc;border-radius:10px;font:16px Inter,system-ui,sans-serif;background:#fff}
+.tc-search input:focus-visible{outline:3px solid #076fa3;outline-offset:2px}
+.tc-bar{padding-top:22px}
+.tc-views{display:inline-flex;gap:6px;padding:4px;border-radius:999px;background:#eef3f8}
+.tc-views a{display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;color:#05299b;font:600 15px Inter,system-ui,sans-serif;text-decoration:none}
+.tc-views a[aria-pressed="true"]{background:#05299b;color:#fff}
+.tc-views a:focus-visible,.tc-card:focus-visible{outline:3px solid #076fa3;outline-offset:2px}
+.tc-note{margin:12px 0 0;color:#4d5b78;font-size:15px}
+.tc-status{margin:6px 0 0;font-weight:600;color:#0f1d3d;min-height:1px}
+.tc-sec{padding:30px 0 10px;scroll-margin-top:84px}
+.tc-sh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
+.tc-sh h2{margin:0;font-size:28px;color:#0f1d3d}
+.tc-sh h2:focus{outline:none}
+.tc-count{color:#4d5b78;font-weight:600}
+.tc-intro{margin:6px 0 4px;color:#4d5b78}
+.tc-grp h3{margin:22px 0 10px;font-size:17px;color:#076fa3;letter-spacing:.01em}
+.tc-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.tc-card{display:flex;flex-direction:column;gap:6px;height:100%;box-sizing:border-box;padding:16px 18px;border:1px solid #dbe7ee;border-radius:12px;background:#fff;text-decoration:none;color:#0f1d3d}
+.tc-card:hover{border-color:#076fa3;box-shadow:0 2px 10px rgba(5,41,155,.08)}
+.tc-type{align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px}
+.tc-checklist{background:#e7f3ea;color:#1a6b31}
+.tc-tool{background:#e6f0fb;color:#05299b}
+.tc-ti{font-weight:700;font-size:17px;line-height:1.35}
+.tc-ds{color:#4d5b78;font-size:15px;line-height:1.5;flex:1}
+.tc-meta{font-size:13px;color:#5b6780}
+.tc-act{font-weight:700;color:#05299b;font-size:15px}
+.tc-empty{margin:20px auto;font-weight:600}
+.tc-more{padding-bottom:40px}
+.tc-more h2{font-size:24px;margin:10px 0}
+.tc-links{margin:0;padding-left:20px;line-height:1.9}
+.tc-acct{margin:16px 0 0;padding:14px 16px;border-radius:12px;background:#f1f8fb}
+.tc-acct a,.tc-links a,.tc-note a{color:#05299b;font-weight:600}
+@media(max-width:600px){.tc-hero{padding:30px 0 22px}.tc .wrap{padding:0 16px}.tc-views{display:flex}.tc-views a{flex:1;justify-content:center;padding:0 10px}.tc-grid{grid-template-columns:1fr}}

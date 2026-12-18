@@ -1,3 +1,11 @@
+/advisory /services/ 301
+/advisory/ /services/ 301
+/tools /tools-checklist/ 301
+/tools/ /tools-checklist/ 301
+/checklist /tools-checklist/#checklists 301
+/checklist/ /tools-checklist/#checklists 301
+/checklists /tools-checklist/#checklists 301
+/checklists/ /tools-checklist/#checklists 301
 /guides/landlord-responsibility-after-fire /guides/landlord-responsibility-after-a-fire/ 301
 /guides/landlord-responsibility-after-fire/ /guides/landlord-responsibility-after-a-fire/ 301
 /resources/landlord-responsibility-after-fire /guides/landlord-responsibility-after-a-fire/ 301
@@ -1379,7 +1387,7 @@
 /things-homeowner-know-signing-fire-restoration-contract /checklist/things-homeowner-know-signing-fire-restoration-contract/ 301
 /what-safe-keep-what-throw-away-after-fire /checklist/what-safe-keep-what-throw-away-after-fire/ 301
 /who-call-immediately-after-house-fire /checklist/who-call-immediately-after-house-fire/ 301
-/free-tools /tools/ 301
+/free-tools /tools-checklist/ 301
 /resources /guides/ 301
 /resources/lawyer-after-house-fire /guides/lawyer-after-house-fire/ 301
 /resources/what-to-do-after-a-microwave-fire /guides/what-to-do-after-a-microwave-fire/ 301
@@ -1474,7 +1482,7 @@
 /paid-plan-step-2 /get-help/ 301
 /do-not-sell-or-share-my-personal-information /do-not-sell-or-share/ 301
 /business-inquiry /get-help/ 301
-/free-tools---resources-v2 /tools/ 301
+/free-tools---resources-v2 /tools-checklist/ 301
 /insurance-payout-estimator /tools/fire-insurance-claim-payout-estimator/ 301
 /resources/causes-house-fires /guides/most-common-causes-house-fires/ 301
 /resources/fire-victim-assistance/california /guides/house-fire-victim/ 301
@@ -1627,4 +1635,4 @@
 /resources/house-fire-victim-assistance/kansas /kansas/ 301
 /santa-clara-california-house-fire /california/santa-clara/ 301
 /sunnyvale-ca-house-fire /california/ 301
-/checklistd9f24b86 /tools/ 301
+/checklistd9f24b86 /tools-checklist/ 301

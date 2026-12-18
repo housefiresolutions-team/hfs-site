@@ -73,7 +73,7 @@ function dateProblem(v){if(!v)return '';if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||isNaN
 function okAddr(a){return a.length>=8&&/\d/.test(a)&&/[A-Za-z]{3}/.test(a)&&a.split(/[\s,]+/).length>=3}
 function contactFields(d,addr){return '<div class="sv-row"><div class="sv-f"><label for="c-n">First name</label><input type="text" id="c-n" name="name" autocomplete="given-name" value="'+esc(d.name||'')+'"></div>'+
  '<div class="sv-f"><label for="c-p">Phone</label><input type="tel" id="c-p" name="phone" inputmode="tel" autocomplete="tel" value="'+esc(d.phone||'')+'"></div></div>'+
- '<div class="sv-f"><label for="c-e">Email</label><input type="email" id="c-e" name="email" autocomplete="email" value="'+esc(d.email||'')+'"></div>'+(addr?'<div class="sv-f"><label for="c-a">Street address (optional)</label><input type="text" id="c-a" name="address" autocomplete="street-address" value="'+esc(d.address||'')+'"><span class="sv-help">Only needed if you want address-specific research. Leave it blank if you prefer.</span></div>':'')+
+ '<div class="sv-f"><label for="c-e">Email</label><input type="email" id="c-e" name="email" autocomplete="email" value="'+esc(d.email||'')+'"></div>'+'<div class="sv-f"><label for="c-a">Full property address</label><input type="text" id="c-a" name="address" autocomplete="street-address" value="'+esc(d.address||'')+'"><span class="sv-help">Street, city, state and ZIP of the property affected by the fire.</span></div>'+
  '<label class="sv-ck"><input type="checkbox" name="consent"><span>'+CONSENT+'</span></label>'+
  '<label class="sv-ck"><input type="checkbox" name="marketing"><span>'+MARKETING+'</span></label>'+
  '<div class="sv-hp" aria-hidden="true"><label>Leave this empty<input type="text" name="company_website" tabindex="-1" autocomplete="off"></label></div><div data-ts></div>'}
@@ -81,7 +81,7 @@ function readContact(f){clearBad(f);var n=val(f,'name'),e=val(f,'email'),p=val(f
   if(!(V.okName?V.okName(n):n.length>1))return bad(f,'name','Please enter your first name.');
   if(!(V.okEmail?V.okEmail(e):/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(e)))return bad(f,'email','Please enter a valid email address.');
   if(!(V.okPhone?V.okPhone(p):p.replace(/\D/g,'').length>=10))return bad(f,'phone','Please enter a valid 10-digit US phone number.');
-  var a=f.elements.address?val(f,'address'):'';if(a&&!okAddr(a))return bad(f,'address','Please enter the full street address (number, street, city), or leave it blank.');
+  var a=f.elements.address?val(f,'address'):'';if(!okAddr(a))return bad(f,'address','Please enter the full property address (street number, street, city).');
   if(!f.elements.consent.checked)return bad(f,'consent','Please check the box to agree to be contacted so we can respond to your request.');
   return{v:{name:n,email:e,phone:p,address:a,marketing:f.elements.marketing.checked,hp:val(f,'company_website')}}}
 function success(m){track('intake_completed');box.innerHTML=head(0,0,m.title)+m.html+'<div class="sv-act"><button type="button" class="sv-btn" id="sv-done">Close</button></div>';wireX();focusTitle();document.getElementById('sv-done').onclick=closeDlg}
@@ -124,7 +124,7 @@ var PROS=[['contractor','Fire restoration contractor'],['adjuster','Public adjus
 var CLAIM=[['none','I have not filed a claim yet'],['filed','Filed, waiting to hear back'],['approved','Approved'],['denied','Denied or too low'],['uninsured','No insurance'],['unsure','Not sure']];
 var CONTACTM=[['phone','Phone call'],['text','Text message'],['email','Email']];
 function zipRegion(z){var rs=CF.regions||[],n=+z.slice(0,3);for(var i=0;i<rs.length;i++){var r=rs[i];if((r.extra_zips||[]).indexOf(z)>-1)return r;for(var k=0;k<(r.prefix_ranges||[]).length;k++){var pr=r.prefix_ranges[k];if(n>=pr[0]&&n<=pr[1])return r}}return null}
-function inMetro(r,z){var n=+z.slice(0,3),ms=r.metros||[];for(var i=0;i<ms.length;i++)for(var k=0;k<ms[i].ranges.length;k++){var q=ms[i].ranges[k];if(n>=q[0]&&n<=q[1])return true}return false}
+function inMetro(r,z){var ms=r.metros||[];for(var i=0;i<ms.length;i++){if((ms[i].zips||[]).indexOf(z)>-1)return true}return false}
 function elig(z){var r=zipRegion(z);if(!r)return{s:'outside'};var m=inMetro(r,z);return{s:((r.zips||[]).indexOf(z)>-1||m)?'listed':'unconfirmed',state:r.state,metro:m}}
 function teamSteps(){return[
  {title:'Check availability in your area',intro:'Trusted Support After a Fire is available in four major Texas metro areas. Enter the ZIP code of the property.',next:((CF.regions||[]).some(function(r){return (r.zips||[]).length})?'Check availability':'Request availability check'),

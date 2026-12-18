@@ -24,7 +24,7 @@ function bindGoals(){[].forEach.call(document.querySelectorAll('#gh-gs .gh-goal'
 setRole('owner');
 var q=new URLSearchParams(location.search);
 if(q.get('role')==='tenant'){document.querySelector('input[name=role][value=tenant]').checked=true;setRole('tenant')}
-if(q.get('stage')&&stages()[q.get('stage')]){st.value=q.get('stage');render()}
+var qst=q.get('stage');/* five-stage framework (Dec 18, 2026): old stage links keep working */var LGS={first48:'s1',insurance:'s3',cleanup:'s1',rebuild:'s4'};if(qst&&!stages()[qst]&&LGS[qst])qst=LGS[qst];if(qst&&stages()[qst]){st.value=qst;render()}
 (q.get('service')||'').split(',').forEach(function(s){var c=document.querySelector('.gh-svc[data-s="'+s+'"]');if(c){c.querySelector('input').checked=true;c.classList.add('on');if(!st.value){st.value='other';render()}}});
 var d=$('gh-d');d.max=new Date().toISOString().slice(0,10);
 document.querySelectorAll('input[type=tel]').forEach(function(){});

@@ -1,0 +1,42 @@
+/* Homeowner, Landlord and Tenant hubs. Built by tools/build_audience.js. */
+.ah .wrap{max-width:1180px;margin:0 auto;padding:0 24px;box-sizing:border-box}
+.ah-hero{background:#f1f8fb;padding:48px 0 36px;text-align:center}
+.ah-hero h1{margin:0 0 12px;font-size:clamp(30px,4.4vw,44px);line-height:1.12;color:#0f1d3d;letter-spacing:-.02em}
+.ah-hero p{margin:0 auto 22px;font-size:18px;line-height:1.55;color:#33506e;max-width:40em}
+.ah-btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.ah-b1{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 30px;border-radius:14px;background:#ff9000;color:#0f1d3d;font-weight:800;font-size:17px;text-decoration:none}
+.ah-b2{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 26px;border-radius:14px;border:1.5px solid #cfe0ea;background:#fff;color:#05299b;font-weight:700;font-size:16px;text-decoration:none}
+.ah-b2:hover{border-color:#076fa3;background:#eaf4fa}
+.ah-b1:focus-visible,.ah-b2:focus-visible,.ah-card:focus-visible,.ah-states summary:focus-visible{outline:3px solid #05299b;outline-offset:2px}
+.ah-sec{padding:34px 0 8px}
+.ah-sec h2{margin:0 0 8px;font-size:28px;line-height:1.2;color:#0f1d3d}
+.ah-intro{margin:0 0 6px;color:#4d5b78;font-size:16px}
+.ah-intro a,.ah-keep a{color:#05299b;font-weight:600}
+.ah-steps{margin:12px 0 0;padding:0;list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.ah-steps li{counter-increment:s;position:relative;padding:16px 18px 16px 58px;border:1px solid #dbe7ee;border-radius:12px;background:#fff;font-size:16px;line-height:1.5;color:#0f1d3d}
+.ah-steps li::before{content:counter(s);position:absolute;left:16px;top:14px;width:30px;height:30px;border-radius:50%;background:#05299b;color:#fff;font-weight:800;display:grid;place-items:center;font-size:15px}
+.ah-grp h3{margin:24px 0 10px;font-size:17px;color:#076fa3}
+.ah-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.ah-card{display:flex;flex-direction:column;gap:6px;height:100%;box-sizing:border-box;padding:16px 18px;border:1px solid #dbe7ee;border-radius:12px;background:#fff;text-decoration:none;color:#0f1d3d}
+.ah-card:hover{border-color:#076fa3;box-shadow:0 2px 10px rgba(5,41,155,.08)}
+.ah-type{align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:#eef3f8;color:#33506e}
+.ah-checklist{background:#e7f3ea;color:#1a6b31}.ah-tool{background:#e6f0fb;color:#05299b}.ah-question{background:#fff3e6;color:#8a4b0a}
+.ah-ti{font-weight:700;font-size:17px;line-height:1.35}
+.ah-ds{color:#4d5b78;font-size:15px;line-height:1.5;flex:1}
+.ah-act{font-weight:700;color:#05299b;font-size:15px}
+.ah-states{margin-top:10px;border:1px solid #dbe7ee;border-radius:12px;background:#fff}
+.ah-states summary{cursor:pointer;padding:14px 18px;font-weight:700;color:#05299b;min-height:24px}
+.ah-states ul{list-style:none;margin:0;padding:4px 18px 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 16px}
+.ah-states a{color:#05299b;font-weight:600;line-height:2}
+.ah-keep{max-width:1180px;margin:0 auto;padding:10px 24px 0;box-sizing:border-box}
+.ah-keep .ip-sec{padding:24px 0 0}
+.ah-keep h2{font-size:26px;color:#0f1d3d;margin:0 0 10px}
+.ah-keep .ip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.ah-keep .ip-card{padding:18px;border:1px solid #dbe7ee;border-radius:12px;background:#fff}
+.ah-keep .ip-card i{display:none}
+.ah-keep .ip-card h3{margin:0 0 6px;font-size:18px;color:#0f1d3d}
+.ah-keep p{color:#33506e;line-height:1.6}
+.ah-end{text-align:center;padding:40px 0 48px}
+.ah-end p{margin:0 auto 18px;color:#4d5b78;font-size:17px;max-width:36em}
+@media(max-width:600px){.ah .wrap,.ah-keep{padding:0 16px}.ah-hero{padding:32px 0 26px}.ah-b1,.ah-b2{width:100%}.ah-grid{grid-template-columns:1fr}}
+.ah-hiw{margin:14px 0 0;font-size:15px}.ah-hiw a{color:#05299b;font-weight:700}

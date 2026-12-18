@@ -10,3 +10,6 @@
   Cache-Control: public, max-age=31536000, immutable
 /_review/*
   X-Robots-Tag: noindex, nofollow
+
+/thank-you/*
+  X-Robots-Tag: noindex, nofollow
