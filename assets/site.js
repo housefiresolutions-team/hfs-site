@@ -527,3 +527,5 @@ document.getElementById('gsub').addEventListener('click',function(){
 
 /*hfs-aiview*/(function(){var a=document.getElementById('aians');if(!a||!window.MutationObserver)return;a.style.scrollMarginTop='72px';var last=0;
  new MutationObserver(function(){if(a.hidden||!a.textContent.trim())return;var n=Date.now();if(n-last<1500)return;var r=a.getBoundingClientRect();if(r.top>innerHeight*0.6||r.bottom<0){last=n;a.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}}).observe(a,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']})})();
+
+/* release 2026-12-21b */
