@@ -1,0 +1,123 @@
+/* Shared recovery intake (intake.js): one question per slide on every screen size */
+.in-card{max-width:720px;margin:0 auto;background:#fff;border:1px solid #dbe3ee;border-radius:16px;box-shadow:0 10px 30px rgba(15,29,61,.08);padding:22px 24px 18px;position:relative;scroll-margin-top:90px}
+.in-top{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.in-bar{flex:1;height:6px;border-radius:6px;background:#e4eaf3;overflow:hidden}
+.in-bar i{display:block;height:100%;width:0;background:#076fa3;border-radius:6px;transition:width .3s ease}
+.in-prog{margin:0;font-size:12.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:#5b6678;white-space:nowrap}
+.in-q{margin:0 0 6px;font-size:23px;line-height:1.25;color:#0f1d3d;outline:0}
+.in-help{margin:0 0 12px;color:#44506a;font-size:15.5px;line-height:1.5}
+.in-sel{margin:0 0 8px;font-size:13.5px;font-weight:700;color:#5b6678}
+.in-sr,.in-opts legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.in-opts{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.in-o{display:flex;align-items:flex-start;gap:12px;min-height:48px;box-sizing:border-box;padding:12px 14px;border:1.5px solid #cdd6e4;border-radius:12px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.in-o:hover{border-color:#076fa3}
+.in-o.on{border-color:#076fa3;background:#eef6fc}
+.in-o input{margin:3px 0 0;width:20px;height:20px;flex:none;accent-color:#076fa3}
+.in-o:focus-within{outline:3px solid #076fa3;outline-offset:2px}
+.in-ot b{display:block;font-size:16px;color:#0f1d3d}
+.in-ot small{display:block;margin-top:2px;font-size:14px;color:#5b6678;line-height:1.4}
+.in-sug{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#fff1e0;color:#8a3d00;font-size:12px;font-style:normal;font-weight:700;vertical-align:1px}
+.in-f{margin:0 0 12px}
+.in-f label{display:block;margin:0 0 5px;font-weight:700;font-size:15px;color:#0f1d3d}
+.in-f input,.in-f textarea{width:100%;box-sizing:border-box;min-height:48px;padding:11px 12px;border:1.5px solid #cdd6e4;border-radius:10px;font:16px Inter,system-ui,sans-serif;color:#0f1d3d;background:#fff}
+.in-f input:focus,.in-f textarea:focus{outline:3px solid #076fa3;outline-offset:1px;border-color:#076fa3}
+.in-f [aria-invalid=true]{border-color:#c0262d}
+.in-err{min-height:1px;margin:8px 0 0;color:#b42318;font-weight:600;font-size:14.5px}
+.in-err:empty{margin:0}
+.in-nav{display:flex;align-items:center;gap:10px;margin:14px 0 0}
+.in-sp{flex:1}
+.in-back,.in-skip{background:none;border:0;font:inherit;font-weight:600;color:#076fa3;cursor:pointer;padding:10px 4px;min-height:44px}
+.in-back[hidden],.in-skip[hidden],.in-next[hidden]{display:none}
+.in-next{min-width:140px;min-height:48px;border:0;cursor:pointer}
+.in-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+/* the security check is in the page from the start (so it can load) but only shown on the review step */
+.in-ts{position:absolute;left:-9999px;top:0}
+.in-last .in-ts{position:static;margin:12px 0 0}
+.in-rvl{margin:0 0 12px;border-top:1px solid #e4eaf3}
+.in-rv{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid #e4eaf3}
+.in-rv dt{font-size:13.5px;color:#5b6678;font-weight:600}
+.in-rv dd{margin:0;grid-column:1;font-size:15.5px;color:#0f1d3d;font-weight:600;overflow-wrap:anywhere}
+.in-ed{grid-column:2;grid-row:1/3;align-self:center;background:none;border:0;color:#076fa3;font:inherit;font-weight:700;cursor:pointer;min-height:44px;padding:0 6px}
+.in-next-box{margin:0 0 12px;padding:12px 14px;border-radius:10px;background:#f2f8fc;font-size:15px;line-height:1.5}
+.in-next-box p{margin:4px 0 0}
+.in-consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;color:#2d3a52;cursor:pointer}
+.in-consent input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:#076fa3}
+.in-fine{margin:10px 0 0;font-size:13px;color:#5b6678}
+.in-r{animation:inr .25s ease both}.in-l{animation:inl .25s ease both}
+@keyframes inr{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes inl{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.in-r,.in-l{animation:none}.in-bar i{transition:none}}
+/* thank-you */
+.in-ty h2{margin:0 0 8px;font-size:25px;color:#0f1d3d;line-height:1.25}
+.in-ty h3{margin:18px 0 6px;font-size:18px;color:#0f1d3d}
+.in-ty{outline:0}
+.in-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.in-chips span{padding:3px 10px;border-radius:999px;background:#eef3fa;color:#05299b;font-size:13.5px;font-weight:700}
+.in-chips span:empty{display:none}
+.in-acts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.in-acts li{padding:12px 14px;border:1.5px solid #dbe3ee;border-radius:12px}
+.in-acts li.in-a1{border-color:#076fa3;background:#f2f8fc}
+.in-acts a{font-weight:700;color:#05299b;text-decoration:none;font-size:16px}
+.in-acts a:hover{text-decoration:underline}
+.in-acts small{display:block;margin-top:2px;color:#5b6678;font-size:14px}
+.in-box{margin:14px 0 0;padding:14px 16px;border-radius:12px;background:#f8fafc;border:1px solid #e4eaf3}
+.in-box h3{margin:0 0 4px}
+.in-box p{margin:0 0 10px;font-size:15px;line-height:1.5;color:#2d3a52}
+.in-tel{margin-left:8px;font-weight:700;color:#05299b}
+/* Start Here strip at the end of content pages */
+.sh-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:22px 0;padding:16px 18px;border-radius:14px;background:#f2f8fc;border:1px solid #d6e6f3}
+.sh-strip p{margin:0;flex:1 1 280px;font-size:16px;line-height:1.5;color:#0f1d3d}
+.sh-strip .pill{flex:none}
+@media (max-width:600px){
+  .in-card{padding:16px 14px 14px;border-radius:14px;box-shadow:none}
+  .in-q{font-size:20px}
+  .in-help{font-size:15px}
+  .in-o{padding:11px 12px}
+  .in-nav{position:sticky;bottom:0;background:#fff;margin:12px -14px -14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #e4eaf3;border-radius:0 0 14px 14px}
+  .in-next{flex:1;min-width:0}
+  .sh-strip .pill{width:100%;text-align:center}
+}
+/* free-checklist pop-up: needs dropdown, terms line */
+.nq-dd .nq-tog{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:10px 12px;border:1.5px solid #cdd6e4;border-radius:10px;background:#fff;font:600 15px Inter,system-ui,sans-serif;color:#0f1d3d;text-align:left;cursor:pointer}
+.nq-dd .nq-tog[aria-expanded=true]{border-color:#076fa3}
+.nq-dd .nq-tog:focus-visible{outline:3px solid #076fa3;outline-offset:2px}
+.nq-dd .nq-ar{flex:none;color:#5b6678}
+.nq-dd .nq-panel{margin:6px 0 0;padding:8px;border:1.5px solid #cdd6e4;border-radius:10px;background:#fff;max-height:min(55vh,360px);overflow:auto}
+.nq-dd .nq-panel label{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:8px 6px;border-radius:8px;cursor:pointer}
+.nq-dd .nq-panel label[hidden]{display:none}
+.nq-dd .nq-panel label:hover{background:#f2f8fc}
+.nq-dd .nq-done{display:block;width:100%;margin:6px 0 0;min-height:44px}
+.gate-terms{margin:10px 0;font-size:13.5px;line-height:1.5;color:#2d3a52}
+.gate-terms a{color:#05299b;font-weight:600}
+#gc-w[hidden]{display:none!important}
+/* 2:1 answers: two learning items, then at most one action (same in the inline boxes and the assistant window) */
+.ans-edu{list-style:none;margin:6px 0 10px;padding:0;display:flex;flex-direction:column;gap:8px}
+.ans-edu li{padding:10px 12px;border:1px solid #dbe3ee;border-radius:10px;background:#fff}
+.ans-edu a{font-weight:700;color:#05299b;text-decoration:none}
+.ans-edu a:hover{text-decoration:underline}
+.ans-k{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:999px;background:#eef3fa;color:#05299b;font-size:11.5px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;vertical-align:1px}
+.ans-edu small{display:block;margin-top:3px;color:#5b6678;font-size:13.5px;line-height:1.4}
+.ans-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 10px}
+.ans-act .pill{border:0;cursor:pointer}
+.ans-no{background:none;border:0;color:#5b6678;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;min-height:44px;padding:0 6px}
+/* Steve launcher (preview) */
+.steve-l{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border:1.5px solid #cdd6e4;border-radius:999px;background:#fff;box-shadow:0 8px 24px rgba(15,29,61,.18);cursor:pointer;font:inherit;color:#0f1d3d;text-align:left}
+.steve-l[hidden]{display:none}
+.steve-l:hover{border-color:#076fa3}
+.steve-l:focus-visible{outline:3px solid #076fa3;outline-offset:3px}
+.steve-av{width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;display:block}
+.steve-av svg{width:100%;height:100%;display:block}
+.steve-t b{display:block;font-size:15px}
+.steve-t small{display:block;font-size:12px;color:#5b6678}
+.steve-in{animation:stin .25s ease both}
+@keyframes stin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.steve-in{animation:none}}
+@media (max-width:600px){.steve-l{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:5px}.steve-t{display:none}.steve-av{width:48px;height:48px}}
+.hfs-steve .chat-welcome .chat-av svg{width:56px;height:56px}
+/* Google favorites link (item 6): quiet secondary row under the byline */
+.g-fav{margin:-4px 0 16px;font-size:14px}
+.g-fav a{display:inline-flex;align-items:center;gap:6px;min-height:32px;color:#3b4a63;text-decoration:underline;text-underline-offset:3px}
+.g-fav a:hover{color:#05299b}
+.g-fav a:focus-visible{outline:3px solid #076fa3;outline-offset:2px;border-radius:4px}
+.g-fav svg{flex:none;color:#f27a12}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

@@ -102,6 +102,46 @@ const PARTNER_ANSWER = [
   'Applying does not guarantee acceptance or a set number of homeowner opportunities. The partner page has the details and the application.'
 ].join('\n');
 
+// ---- 2:1 answer format (Monday Dec 21 2026 brief, item 3): every substantive answer = the answer, two verified learning items, at most one action.
+// Same server response for the inline question boxes and Steve, so both show the same things in the same order.
+// Learning items come only from the verified catalog (assets/resources.json); the action is picked by fixed rules (role, intent, what we offer), not by the model.
+async function catalog(req, env) { try { const r = await env.ASSETS.fetch(new Request(new URL('/assets/resources.json', req.url))); const j = await r.json(); return Array.isArray(j.resources) ? j.resources : []; } catch (e) { return []; } }
+const KIND = { guide: 'Guide', checklist: 'Checklist', tool: 'Free tool', question: 'Answer', stage: 'Stage guide' };
+const OWNER_ACTS = { 'restoration-quote': 1, 'compare-both': 1, 'cash-offer': 1 };
+function pickAction(q, role, dismissed) {
+  const t = ' ' + String(q).toLowerCase() + ' ', ten = /tenant|renter/i.test(role || '');
+  const A = [
+    ['compare-both', /(restore|repair|fix|rebuild)\w* (it |the house |my house |or |vs\.? |versus )*(or |vs\.? |versus )?(sell|selling)|(sell|selling)\w* (it )?(or|vs\.?|versus) (restore|repair|fix|rebuild)/, 'Help Me Compare Both', '/get-help/?entry=ai&need=restoration-quote,cash-offer'],
+    ['restoration-quote', /(restoration|repair|rebuild)\w* (estimate|quote|bid|company|contractor)|(estimate|quote|bid) (for|to) (restor|repair|fix|rebuild)|someone (to )?come (out|see|look)|walk ?through/, 'Get a Restoration Quote', '/get-help/?entry=ai&need=restoration-quote'],
+    ['cash-offer', /(sell|selling)\b.*(house|home|property|as.?is)|(like|want|plan|thinking about|thinking of|going) to sell|cash offer|what (can|could|would) i get for|buy my (house|home)|as.?is/, 'Request an As-Is Cash Offer', '/get-help/?entry=ai&need=cash-offer'],
+    ['claim-help', /(adjuster|claim|insurer|insurance)\b.*(help|denied|deny|underpa|lowball|dispute|fight|appeal|negotiat|review)|(help|denied|underpaid|lowball|dispute|appeal|negotiat)\w*\b.*(claim|insurer|adjuster)/, 'Request Insurance Claim Help', '/get-help/?entry=ai&need=insurance-review'],
+    ['callback', /overwhelm|too much|don.?t know where to start|someone (to )?help (me )?(manage|with all)|talk to (a |someone|person|human)|call me|speak (to|with)/, 'Speak With Our Recovery Team', '#callback'],
+    ['housing', /(temporary|temp) (housing|place)|where (can|will|do) (we|i) (stay|live)|hotel|place to (stay|live)|relocat/, ten ? 'Find Temporary Housing Resources' : 'Get My Next Steps', ten ? '/get-help/?entry=ai&role=tenant&need=housing-help' : '/get-help/?entry=ai&stage=1']];
+  for (const a of A) { if (!a[1].test(t)) continue; if (ten && OWNER_ACTS[a[0]]) continue; if ((dismissed || []).indexOf(a[0]) > -1) return null; return { id: a[0], label: a[2], href: a[3] }; }
+  return (dismissed || []).indexOf('start-here') > -1 ? null : { id: 'start-here', label: 'Get My Next Steps', href: '/get-help/?entry=ai' };
+}
+// intent words -> catalog tags (the catalog's own vocabulary), so plain questions find the right verified pages
+const EDU_TAG = [[/stay|live|hotel|housing|displac|relocat|rent(al)?\b|move/, 'housing'], [/claim|insur|adjuster|policy|coverage|payout|denied|replacement cost|actual cash/, 'insurance'], [/inventor|belonging|receipt|document|photo|record/, 'documents'],
+  [/contractor|restor|repair|rebuild|estimate|quote|bid/, 'contractor'], [/sell|selling|cash offer|as.?is|buyer|worth|value/, 'selling'], [/lawyer|attorney|legal|sue|lawsuit/, 'legal'], [/clean|soot|smoke|odor|smell/, 'cleanup'], [/safe|safety|danger|go back inside/, 'safety'], [/landlord|tenant/, 'landlords']];
+const EDU_SKIP = /^(need|want|like|someone|know|get|help|make|can|tonight|right|now|just|really|thing|start|where)$/;
+function pickEdu(cat, q, arts, role) {
+  const ten = /tenant|renter/i.test(role || ''), by = {}; cat.forEach(r => { by[r.id] = r; });
+  const ok = r => r && !(ten && (r.t || []).some(t => t === 'selling' || t === 'mortgage')) && !(ten && (r.a || []).indexOf('landlord') > -1) && !(!ten && (r.a || []).length && (r.a || []).indexOf('renter') > -1 && (r.a || []).length === 1);
+  const out = []; const add = r => { if (ok(r) && !out.some(x => x.id === r.id) && out.length < 2) out.push(r); };
+  (arts || []).forEach(a => add(by[String(a.p || '').replace(/\/?$/, '/')]));
+  if (out.length < 2) {
+    const lq = String(q).toLowerCase(), tags = EDU_TAG.filter(x => x[0].test(lq)).map(x => x[1]), qt = toks(q).filter(w => !EDU_SKIP.test(w));
+    cat.map(r => { const tt = toks(r.title), td = toks(r.d || ''); let sc = 0; qt.forEach(w => { if (tt.indexOf(w) > -1) sc += 2; else if (td.indexOf(w) > -1) sc += 0.5; });
+      (r.t || []).forEach(t => { if (tags.indexOf(t) > -1) sc += 1.5; }); if (ten && (r.t || []).indexOf('renters') > -1) sc += 1; if (r.type === 'checklist' || r.type === 'tool') sc += 0.25; return [sc, r]; })
+      .filter(x => x[0] >= 1.5).sort((a, b) => b[0] - a[0]).forEach(x => add(x[1]));
+  }
+  return out.map(r => ({ t: r.title, u: r.id, k: KIND[r.type] || 'Guide', why: clip(String(r.d || '').replace(/\s+/g, ' '), 150) }));
+}
+async function twoOne(req, env, q, arts, facts, dismissed) {
+  const cat = await catalog(req, env), role = (facts && facts.role) || '';
+  return { edu: pickEdu(cat, q, arts, role), action: pickAction(q, role, Array.isArray(dismissed) ? dismissed.map(String).slice(0, 10) : []) };
+}
+
 async function ask(req, env, ectx) {
   const { vid, ip, setc } = await who(req, env);
   let b; try { b = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, setc); }
@@ -118,7 +158,7 @@ async function ask(req, env, ectx) {
   // browser linked to the same customer, plus a per-IP daily cap. The site-wide DAILY_CAP below still applies to everyone.
   // The same question again within 10 minutes (a retry after a dropped connection): send the saved answer, do not count it again.
   { const again = await env.DB.prepare("SELECT id, answer FROM questions WHERE vid=? AND status='ok' AND question=? AND ts>=? ORDER BY id DESC LIMIT 1").bind(vid, q, new Date(Date.now() - 600000).toISOString()).first();
-    if (again && again.answer) return json({ id: again.id, answer: again.answer, articles: [], followups: [], partner: false, repeat: true, locked: false }, 200, setc); }
+    if (again && again.answer) { let f0 = {}; try { f0 = await getFacts(env, vid); } catch (e) {} const x = await twoOne(req, env, q, [], f0, b.dismissed); return json({ id: again.id, answer: again.answer, articles: [], followups: [], partner: false, repeat: true, locked: false, edu: x.edu, action: x.action }, 200, setc); } }
   const FREE = num(env.FREE_QUESTIONS, 2), KNOWN_DAILY = num(env.KNOWN_DAILY_QUESTIONS, 5);
   const today = new Date().toISOString().slice(0, 10);
   const kn = await knownVisitor(env, vid);
@@ -169,7 +209,8 @@ async function ask(req, env, ectx) {
   if (status !== 'ok') return json({ error: 'The assistant is unavailable right now. Please try again in a moment.' }, 503, setc);
   const arts = (Array.isArray(parsed.articles) ? parsed.articles : []).map(i => cands[parseInt(i, 10)]).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3);
   const fu = (Array.isArray(parsed.followups) ? parsed.followups : []).map(x => clip(x, 80).trim()).filter(Boolean).slice(0, 3);
-  return json({ id: ins.meta && ins.meta.last_row_id, answer, articles: arts, followups: fu, partner: parsed.partner === true, remaining: Math.max(0, remaining), known: kn.known, locked: false }, 200, setc);
+  const x21 = parsed.partner === true ? { edu: [], action: null } : await twoOne(req, env, q, arts, facts, b.dismissed);
+  return json({ id: ins.meta && ins.meta.last_row_id, answer, articles: arts, followups: fu, partner: parsed.partner === true, remaining: Math.max(0, remaining), known: kn.known, locked: false, edu: x21.edu, action: x21.action }, 200, setc);
 }
 
 async function feedback(req, env) {
@@ -222,7 +263,9 @@ function zipState(z) { const n = +String(z).slice(0, 3); for (const r of Z3.r) i
 // Dec 18 addendum: the one immediate-needs question, idempotent conversions, first-party attribution, lead email.
 // Tables: worker/schema_v5.sql. Without them the lead path still works (no history, no dedupe, no notify status).
 // ---------------------------------------------------------------------------------------------------------------
-const NEED_LABEL = { 'restoration-quote': "I'd like a free fire restoration quote.", 'insurance-review': "I'd like help reviewing and understanding my insurance claim.", 'legal-options': "I'd like to explore my legal options.", 'home-value': "I'd like to know what my home is worth in its current condition.", 'rebuild-repair': "I'd like help exploring rebuilding or repair options.", 'cash-offer': "I'd like an as-is cash offer if I decide to sell.", 'no-help': "I don't need additional help right now." };
+const NEED_LABEL = { 'restoration-quote': "I'd like a free fire restoration quote.", 'insurance-review': "I'd like help reviewing and understanding my insurance claim.", 'legal-options': "I'd like to explore my legal options.", 'home-value': "I'd like to know what my home is worth in its current condition.", 'rebuild-repair': "I'd like help exploring rebuilding or repair options.", 'cash-offer': "I'd like an as-is cash offer if I decide to sell.", 'no-help': "I don't need additional help right now.",
+  // role-based intake (21 Dec 2026): tenant answers and an honest 'not sure'
+  'housing-help': "I'd like temporary housing or relocation resources.", 'belongings-help': "I'd like help documenting my damaged belongings.", 'recovery-guidance': "I'd like personalized recovery guidance.", 'not-sure': "I'm not sure what help I need yet." };
 const NEED_ERR = 'Please choose at least one option, or choose "I don\'t need additional help right now."';
 const NEEDS_REQUIRED = /^(guide|get-help|callback-request|expert-chat)$/; // forms that show the question
 function cleanNeeds(v) {
@@ -231,6 +274,7 @@ function cleanNeeds(v) {
   const out = []; for (const x of a) { const k = String(x).trim(); if (!NEED_LABEL[k]) return { ok: false, error: NEED_ERR }; if (!out.includes(k)) out.push(k); }
   if (!out.length) return { ok: false, needs: [], error: NEED_ERR };
   if (out.includes('no-help') && out.length > 1) return { ok: false, error: '"I don\'t need additional help right now." cannot be combined with other choices.' };
+  if (out.includes('not-sure') && out.length > 1) return { ok: false, error: '"I\'m not sure what help I need yet." cannot be combined with other choices.' };
   return { ok: true, needs: out };
 }
 // each need gets its own educational next step; the Trusted Recovery Network is only offered where it operates (Texas metros)
@@ -240,7 +284,11 @@ const NEED_ROUTE = {
   'legal-options': ['When to talk to a lawyer after a house fire', '/guides/lawyer-after-house-fire/', 'attorney'],
   'home-value': ['What a fire does to your property value', '/guides/property-value-after-fire/', null],
   'rebuild-repair': ['How long it takes to rebuild after a fire', '/guides/timeline-rebuild-house-after-fire/', 'rebuilding'],
-  'cash-offer': ['Selling a fire-damaged house as-is', '/guides/companies-buy-fire-damaged-houses/', null] };
+  'cash-offer': ['Selling a fire-damaged house as-is', '/guides/companies-buy-fire-damaged-houses/', null],
+  'housing-help': ['Temporary housing and rental tips after a fire', '/checklist/temporary-housing-rental-tips-after-fire/', null],
+  'belongings-help': ['Home inventory form', '/tools/home-inventory-form/', null],
+  'recovery-guidance': ['Your free recovery plan', '/assessment/', null],
+  'not-sure': ['Who to call right after a house fire', '/checklist/who-call-immediately-after-house-fire/', null] };
 const NEED_CAT = { 'restoration-quote': 'restoration', 'insurance-review': 'insurance-claim', 'legal-options': 'legal', 'home-value': 'home-value', 'rebuild-repair': 'rebuilding', 'cash-offer': 'sell-property' };
 const TX_METRO = /\b(houston|dallas|austin|san antonio)\b/i;
 function needRoutes(needs, where) {
@@ -314,7 +362,10 @@ async function lead(req, env, ctx) {
   let b; try { b = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, setc); }
   if (b.hp || b.company_website) return json({ ok: true }, 200, setc); // honeypot: bots only
   const fastSubmit = num(b.elapsed_ms, 0) < 2000; // kept and flagged, never dropped silently (QA M-1.1)
-  if (b.consent !== true && b.consent !== 'true') return json({ errors: { consent: 'Please agree to be contacted so we can send your request.' }, error: 'Please agree to be contacted so we can send your request.' }, 400, setc);
+  // free checklist (item 7, 21 Dec 2026): click-to-accept terms is enough to deliver it; contact consent is a separate, optional box
+  const termsOnly = b.type === 'checklist-download' && b.terms_accepted === true && b.consent !== true;
+  if (termsOnly) { b.skip_requests = true; b._no_contact = true; }
+  if (!termsOnly && b.consent !== true && b.consent !== 'true') return json({ errors: { consent: 'Please agree to be contacted so we can send your request.' }, error: 'Please agree to be contacted so we can send your request.' }, 400, setc);
   const type = clip(b.type, 40) || 'form', callback = type === 'callback-request';
   const email = clip(b.email, 120).trim();
   if ((email || !callback) && (!EMAIL.test(email) || FAKE.test(email))) return json({ error: 'Please enter a valid email address.' }, 400, setc); // a callback request may leave email out
@@ -363,7 +414,7 @@ async function lead(req, env, ctx) {
   else { try { await setFacts(env, vid, { name: rec.name, first_name: rec.name, phone: rec.phone }, 'form'); await logConsent(env, vid, null, 'service-contact', true, 'call me back about this request', 'checkbox on the callback form', rec.page, rec.type); if (b.marketing_opt_in) await logConsent(env, vid, null, 'marketing', true, 'marketing email and text', 'separate unticked marketing checkbox', rec.page, rec.type); if (rec.partner_share_permission === 'yes') await logConsent(env, vid, null, 'partner-referral', true, 'share request with a Trusted Recovery Network partner', 'separate optional box on the callback form', rec.page, rec.type); } catch (e) {} }
   await recordNeeds(env, vid, cid, rec.type, rec.page, conv, needs);
   const A0 = (b.answers && typeof b.answers === 'object') ? b.answers : {};
-  const extra = [['Situation', b.situation || A0.situation], ['Role', b.role || A0.role], ['Location', A0.where || A0.location], ['Fire date', A0.fire_date || b.fire_date], ['Preferred callback time', A0.preferred_time], ['Time zone', A0.timezone], ['Question or note', A0.question || A0.note || A0.service_ideas], ['Services', b.services]]
+  const extra = [['Contact permission', b._no_contact ? 'NO: checklist only. Do not call or text; reply only by email about the checklist.' : 'Yes'], ['Situation', b.situation || A0.situation], ['Role', b.role || A0.role], ['Location', A0.where || A0.location], ['Fire date', A0.fire_date || b.fire_date], ['Preferred callback time', A0.preferred_time], ['Time zone', A0.timezone], ['Question or note', A0.question || A0.note || A0.service_ideas], ['Services', b.services]]
     .filter(x => x[1]).map(x => [x[0], clip(String(x[1]).replace(/[\r\n]+/g, ' '), 600)]);
   try { await notifyLead(env, ctx, rec, { conv, attr, needs, extra }); } catch (e) {}
   toSheet(env, ctx, 'lead', { ...rec, role: clip(b.role, 30), details: clip(JSON.stringify({ answers: b.answers || null, situation: b.situation || null, stage: b.stage || null, services: b.services || null, fire_date: b.fire_date || null, goal: b.goal || null, visitor_state: (req.cf && req.cf.country === 'US' && req.cf.regionCode) || null }), /^partner-/.test(rec.type) ? 6000 : 1500), ghl_status: ghl });
@@ -426,7 +477,8 @@ async function recordCustomer(env, ctx, vid, rec, b) {
   await env.DB.prepare('INSERT INTO sessions (vid,customer_id,created_at,last_seen) VALUES (?,?,?,?) ON CONFLICT(vid) DO UPDATE SET customer_id=excluded.customer_id, last_seen=excluded.last_seen').bind(vid, c.id, now(), now()).run();
   const facts = { name: rec.name, email: rec.email, phone: rec.phone, address: rec.property_address, first_name: rec.name, role: role === 'tenant' ? 'Tenant' : role === 'landlord' ? 'Landlord' : 'Homeowner', state: A.state || b.state, zip: A.zip || b.zip, fire_date: A.fire_date || b.fire_date, stage: (b._needs && b._needs.length && /^[a-z-]+(; [a-z-]+)*$/.test(rec.stages || '')) ? null : rec.stages }; // the needs answer is its own fact (immediate_needs), not a stage
   await setFacts(env, vid, facts, 'form');
-  await logConsent(env, vid, c.id, 'service-contact', true, 'contact me about this request', 'checkbox on the form (exact text is in the page that was submitted)', rec.page, rec.type);
+  if (b._no_contact) await logConsent(env, vid, c.id, 'terms', true, 'accepted Terms of Service and acknowledged Privacy Policy to receive a free checklist; no contact permission given', 'click-to-accept text next to the download button', rec.page, rec.type);
+  else await logConsent(env, vid, c.id, 'service-contact', true, 'contact me about this request', 'checkbox on the form (exact text is in the page that was submitted)', rec.page, rec.type);
   if (b.marketing_opt_in) await logConsent(env, vid, c.id, 'marketing', true, 'marketing email and text', 'separate unticked marketing checkbox', rec.page, rec.type);
   if (rec.partner_share_permission === 'yes') await logConsent(env, vid, c.id, 'partner-referral', true, 'share request with a Trusted Partner public adjuster', 'separate permission box on the payout review form', rec.page, rec.type);
   const svc = (String(rec.stages || '') + ' ' + String(b.services || '') + ' ' + String(rec.asset || '')).toLowerCase();
@@ -444,6 +496,7 @@ function ghlTags(rec, b, role) {
   if (/academy|community/.test(s)) t.push('HFS-Academy-Interested'); if (/restoration|contractor/.test(s)) t.push('HFS-Restoration-Needed'); if (/adjuster|insurance claim|payout/.test(s)) t.push('HFS-Public-Adjuster-Needed');
   if (/rebuild/.test(s)) t.push('HFS-Rebuilding-Needed'); if (/sell|cash/.test(s)) t.push('HFS-Sell-Property-Interested'); if (rec.partner_share_permission === 'yes') t.push('HFS-Partner-Match-Requested');
   (b._needs || []).forEach(n => t.push('HFS-Need-' + n));
+  if (b._no_contact) t.push('HFS-No-Contact-Permission');
   const sm = /Stage ([1-5])\b/.exec(String(b.stage || '')); if (sm) t.push('HFS-Stage-' + sm[1] + '-' + STAGE_NAMES[+sm[1]].replace(/ /g, '-'));
   return [...new Set(t)];
 }
