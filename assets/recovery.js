@@ -24,7 +24,7 @@
   var mine = document.getElementById('rsmine'), list = document.querySelector('.rs-local .cg-cl');
   if (mine && list) {
     var loc = ''; try { loc = (localStorage.getItem('hfs_loc') || '').split('/')[0]; } catch (e) {}
-    var a = loc && list.querySelector('a[data-st="' + loc.replace(/[^a-z-]/g, '') + '"]');
-    if (a) { mine.textContent = 'Your saved state: '; var c = a.cloneNode(true); mine.appendChild(c); mine.hidden = false; }
+    var a = loc ? [].slice.call(list.querySelectorAll('a[data-st="' + loc.replace(/[^a-z-]/g, '') + '"]')) : [];
+    if (a.length) { mine.textContent = 'Your saved state: '; a.forEach(function (x) { var p = x.parentNode; mine.appendChild((p.hasAttribute('data-role') ? p : x).cloneNode(true)); }); mine.hidden = false; } /* one link per role where the state page differs */
   }
 })();

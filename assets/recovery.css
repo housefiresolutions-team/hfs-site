@@ -51,3 +51,5 @@
 .rs-safe li{margin:6px 0}
 @media(max-width:760px){.rs-paths{grid-template-columns:1fr}.rs-local .cg-cl{columns:2}.rs-intro dl{grid-template-columns:1fr}}
 @media(max-width:420px){.rs-local .cg-cl{columns:1}}
+.rs-res .rs-roles{margin:10px 0 4px}
+.rs-all{margin:16px 0 0;font-weight:600}
