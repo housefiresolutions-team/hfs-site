@@ -91,7 +91,7 @@ function footer(ans,q){if(!N||ans.getAttribute('data-hfs-foot'))return;var txt=(
     box.innerHTML=h;track('cta_impression',{placement:'ai-footer'})}
   box.addEventListener('click',function(e){var t=e.target.closest('[data-ai]');if(!t)return;var k=t.getAttribute('data-ai');
     if(k==='next')track('ai_recommendation_clicked',{resource:(t.getAttribute('href')||'').slice(0,60)});
-    if(k==='callback'){track('cta_clicked',{cta:'Request a Callback',placement:'ai-footer'});if(window.HFSCB)HFSCB.open({source:'ai',page:path,question:(q||'').slice(0,300)})}
+    if(k==='callback'){track('cta_clicked',{cta:'Request a Callback',placement:'ai-footer'});if(window.HFSCB)HFSCB.open({source:ans.closest('.chat')?'steve':'ai',page:path,question:(q||'').slice(0,300)})}
     if(k==='ask'){var form=ans.closest('.chat')?ans.closest('.chat').querySelector('form'):(ans.parentNode&&ans.parentNode.querySelector('form'))||document.getElementById('aiform');var inp=form&&form.querySelector('input,textarea');
       if(inp){inp.value=t.textContent;try{form.requestSubmit?form.requestSubmit():form.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))}catch(err){}}}})}
 function scan(){var els=document.querySelectorAll('.ai-ans,.msg-a,.mr-ai-ans');for(var i=0;i<els.length;i++){var a=els[i];if(a.hidden||a.getAttribute('data-hfs-foot'))continue;if(a.classList.contains('mr-ai-ans')&&a.parentNode.lastElementChild!==a)continue;/* dashboard history: only the newest answer */

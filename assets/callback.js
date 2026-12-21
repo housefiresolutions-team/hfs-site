@@ -80,7 +80,7 @@ function send(){busy=true;$('#cb-go').disabled=true;$('#cb-go').textContent='Sen
     var rt=(x.j&&x.j.routes)||[];$('#cb-routes').innerHTML=rt.length?rt.slice(0,3).map(function(r){return '<li><a href="'+esc(r.url)+'"><span class="ns-k">While you wait</span><b>'+esc(r.title)+'</b></a></li>'}).join(''):'';
     try{window.HFSNeeds&&HFSNeeds.remember(needs)}catch(e){}
     track('callback_completed',{source:ctx.source||'',placement:ctx.source||''});show(5)})}
-function open(c){ctx=c||{};if(!M)build();if(done){done=false;M.remove();M=null;build()}
+function open(c){if(c&&/^(steve|ai)$/.test(c.source||'')&&window.HFSStartHere){HFSStartHere.callback(c);return}/* one request path: Start Here */ctx=c||{};if(!M)build();if(done){done=false;M.remove();M=null;build()}
   T0=Date.now();M.hidden=false;document.body.classList.add('cb-open');ctx.prev=document.activeElement;show(1);track('callback_started',{source:ctx.source||'',placement:ctx.source||''})}
 function close(){if(!M||M.hidden)return;M.hidden=true;document.body.classList.remove('cb-open');if(!done)track('callback_abandoned',{step:String(step),source:ctx.source||''});try{ctx.prev&&ctx.prev.focus()}catch(e){}}
 /* any link or button with data-callback opens it (e.g. "Request a Callback" in footers) */

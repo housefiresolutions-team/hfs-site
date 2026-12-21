@@ -32,8 +32,9 @@ var NEEDS = {
     ['legal-options', 'Legal guidance, if I need it'], ['recovery-guidance', 'Personalized recovery guidance']],
   all: [['not-sure', "I'm not sure what help I need yet"], ['no-help', "I don't need additional help right now"]] };
 var EXCL = { 'not-sure': 1, 'no-help': 1, unsure: 1 };
-function needList(a) { return (NEEDS[a.role === 'tenant' ? 'tenant' : a.role === 'landlord' ? 'landlord' : 'owner']).concat(NEEDS.all); }
-function needLabel(a, id) { var l = needList(a); for (var i = 0; i < l.length; i++) if (l[i][0] === id) return l[i][1]; return id; }
+function needList(a) { return (a.wantsCall ? [CALL] : []).concat(NEEDS[a.role === 'tenant' ? 'tenant' : a.role === 'landlord' ? 'landlord' : 'owner'], NEEDS.all); }
+var CALL = ['callback', 'A call from our recovery team']; /* offered only when the visitor asked for a call back */
+function needLabel(a, id) { if (id === 'callback') return CALL[1]; var l = needList(a); for (var i = 0; i < l.length; i++) if (l[i][0] === id) return l[i][1]; return id; }
 var UNSURE = ['unsure', 'Not sure yet'];
 
 /* ---------- the decision tree: stable question IDs, who sees them, when, and the answer codes ---------- */
@@ -41,7 +42,7 @@ var Q = [
   { id: 'role', kind: 'single', title: 'Which best describes your situation?', help: 'Choose the role that fits this fire. You can change it later.',
     opts: function () { return [['homeowner', 'Homeowner', 'I own and live in the property.'], ['landlord', 'Landlord / property owner', 'I own a property rented to others.'], ['tenant', 'Tenant', 'I rent the property.']]; } },
   { id: 'stages', kind: 'multi', title: 'What are you working through right now?',
-    help: function (a, S) { return S.suggested.length ? "Based on what you were viewing, we've suggested a recovery stage. Is that right? Select all that apply, or choose something different." : "You may be working through more than one stage at a time. Select all that apply, or tell us you're not sure."; },
+    help: function (a, S) { return S.suggested.length === 1 ? 'It looks like you may be working on Stage ' + S.suggested[0].slice(1) + ': ' + stageName(S.suggested[0], a.role) + '. Is that right? Select all that apply, or choose something different.' : S.suggested.length ? "Based on what you were viewing, we've suggested a recovery stage. Is that right? Select all that apply, or choose something different." : "You may be working through more than one stage at a time. Select all that apply, or tell us you're not sure."; },
     opts: function (a) { return STAGE_IDS.map(function (k) { return [k, 'Stage ' + k.slice(1) + ': ' + stageName(k, a.role), k === 's5' && a.role === 'tenant' ? 'Going back home or moving somewhere new.' : STAGES[k][1]]; }).concat([['unsure', 'Not sure where to start', "We'll help you find a starting point."]]); } },
   { id: 'living', kind: 'single',
     title: function (a) { return a.role === 'landlord' ? 'Is the rental occupied right now?' : a.role === 'tenant' ? 'Do you need temporary housing or help relocating?' : 'Can you stay in your home right now?'; },
@@ -64,6 +65,9 @@ var Q = [
   { id: 'needs', kind: 'multi', title: 'How can we help you right now?',
     help: 'Choose the help that would be useful today. Your needs may change as you progress, and you can always come back for more support.',
     opts: function (a) { return needList(a).map(function (o) { return [o[0], o[1]]; }); } },
+  { id: 'preferred_time', kind: 'single', when: function (a) { return (a.needs || []).indexOf('callback') > -1; }, title: 'When is a good time to call?',
+    help: 'Our team calls from 9 a.m. to 5 p.m. ET, Monday to Friday. This is a request, not a booked appointment. We will confirm the time with you.',
+    opts: function () { return [['As soon as possible', 'As soon as possible'], ['Weekday morning', 'Weekday morning'], ['Weekday afternoon', 'Weekday afternoon']]; } },
   { id: 'address', kind: 'fields', title: function (a) { return a.role === 'tenant' ? 'Where is the home you rent?' : 'Where did the fire happen?'; },
     help: 'The property address helps us match local resources and check what help is available there.',
     fields: [['address', 'Property address', 'text', 'street-address', 'Street, city, state and ZIP']] },
@@ -105,6 +109,10 @@ function mount(root, opt) {
   var SVC = { adjuster: 'insurance-review', restoration: 'restoration-quote', 'cash-offer': 'cash-offer', rental: 'housing-help' };
   var pre = []; (qs.get('need') || qs.get('service') || '').split(',').forEach(function (x) { x = SVC[x] || x; if (x && pre.indexOf(x) < 0) pre.push(x); });
   if (sug.length) a.stages = sug.slice();
+  /* from Steve or a question box: what they asked for, and which pages it happened on (kept in this tab, never in the link) */
+  var SC = null; if (/^(steve|ai)$/.test(S.entry)) { try { SC = JSON.parse(sessionStorage.getItem('hfs_sc') || 'null'); } catch (e) {} if (SC && Date.now() - SC.ts > 7200000) SC = null; }
+  if (qs.get('callback') === '1') { a.wantsCall = true; if (pre.indexOf('callback') < 0) pre.unshift('callback'); }
+  if (SC && SC.q) a.note = String(SC.q).slice(0, 500); /* shown on the last question, where they can change or remove it */
   S.preNeeds = pre;
 
   root.innerHTML = '<div class="in-card" role="group" aria-label="Get help after your house fire">'
@@ -113,6 +121,7 @@ function mount(root, opt) {
     + '<input type="text" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true" class="in-hp">'
     + '<div class="in-ts" data-ts></div><p class="in-err" role="alert" aria-live="assertive"></p>'
     + '<div class="in-nav"><button type="button" class="in-back">&larr; Back</button><span class="in-sp"></span><button type="button" class="in-skip">Skip</button><button type="submit" class="pill in-next">Next</button></div></form></div>';
+  if (S.entry === 'steve') { var bk = document.createElement('p'); bk.className = 'in-back2'; bk.innerHTML = 'Not ready to send a request? <a href="' + esc(S.from || '/') + '#steve">Go back to Steve</a>. All our guides stay free to use.'; root.appendChild(bk); }
   var card = root.querySelector('.in-card'), form = root.querySelector('.in-form'), slide = root.querySelector('.in-slide'), err = root.querySelector('.in-err'),
     nav = { back: root.querySelector('.in-back'), skip: root.querySelector('.in-skip'), next: root.querySelector('.in-next') }, bar = root.querySelector('.in-bar i'), prog = root.querySelector('.in-prog'), ts = root.querySelector('.in-ts');
   if (window.turnstile && window.hfsTs) try { window.hfsTs(); } catch (e) {}
@@ -250,6 +259,8 @@ function mount(root, opt) {
     var stg = (a.stages || []).filter(function (k) { return STAGE_URL[k]; }).map(function (k) { return 'Stage ' + k.slice(1) + ': ' + stageName(k, a.role); });
     ans.stages_confirmed = (a.stages || []).slice(); ans.stages_suggested = S.suggested.slice(); ans.fire_date = a.fire_date;
     ans.source_page = S.from || null; ans.entry = S.entry; ans.question = (a.note || '').slice(0, 800);
+    if (ans.preferred_time) { try { ans.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {} }
+    if (SC) { if (S.entry === 'steve' && SC.o) ans.steve_opened_page = SC.o.u; if (SC.c) { ans.assistant_cta_page = SC.c.u; ans.assistant_cta = SC.c.id; } }
     delete ans.stages; delete ans.note;
     return { type: 'get-help', placement: S.entry, name: String(a.name || '').trim(), email: String(a.email || '').trim(), phone: a.phone, property_address: String(a.address || '').trim(), consent: true,
       role: a.role, stage: stg.join('; ') || 'Not sure where to start', stages: stg, needs: a.needs.slice(), fire_date: a.fire_date, situation: (a.note || '').slice(0, 800),
@@ -272,7 +283,7 @@ function mount(root, opt) {
       if (!ok) { var m = x.j && x.j.error || ''; err.textContent = x.st === 0 ? 'We could not reach our server. Please check your connection and try again.' : x.st === 429 ? 'Too many attempts. Please try again later, or call (866) 934-1703.' : /security/i.test(m) ? 'The security check expired. Please complete it again, then press Request Help.' : m || 'Something went wrong. Please try again, or call (866) 934-1703.'; return; }
       S.done = true; track('lead_success', { source: 'get-help', entry: S.entry });
       var ty = { role: a.role, stages: a.stages || [], needs: a.needs, living: a.living, insurance: a.insurance, claim: a.claim, path: a.path, routes: (x.j && x.j.routes) || [], ts: Date.now() };
-      try { sessionStorage.setItem('hfs_ty', JSON.stringify(ty)); } catch (e) {}
+      try { sessionStorage.setItem('hfs_ty', JSON.stringify(ty)); sessionStorage.removeItem('hfs_sc'); } catch (e) {}
       thanks(root, ty, true);
     }
   }
@@ -398,53 +409,190 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   if ($('gsub') && $('gterms')) window.HFSGate7('');
 })();
 
-/* ---------- Steve, the AI fire recovery guide (item 3). Avatar and
-   welcome copy supplied by the owner on Dec 21 2026. Steve is a launcher for the same assistant window the site already has (same endpoint, prompt, answer
-   format, limits and safety rules), so the inline boxes and Steve give the same answers. Visibility: hidden while any inline
-   question box or the mobile AI bar is on screen, while a dialog, the menu or the chat is open, and on the intake page. ---------- */
-(function () {
-  if (/[?&]steve=0\b/.test(location.search)) return;
-  document.documentElement.classList.add('hfs-steve');
-  if (/^\/(get-help|my-recovery|thank-you)\//.test(location.pathname)) return;
-  if (!window.HFSSteve) return;
-  var b = document.createElement('button'); b.type = 'button'; b.className = 'steve-l'; b.hidden = true;
-  b.setAttribute('aria-label', 'Ask Steve, your AI fire recovery guide');
-  b.innerHTML = '<span class="steve-av">' + HFSSteve(52) + '</span><span class="steve-t"><b>Ask Steve</b><small>AI recovery guide</small></span>';
-  document.body.appendChild(b);
-  b.hidden = false; (function () { var m = b.getBoundingClientRect(); if (m.width) { W = m.width; H = m.height; } })(); b.hidden = true;
-  function seen(el) { if (!el) return false; var r = el.getBoundingClientRect(); if (!r.width && !r.height) return false; var cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') return false; return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }
-  function open(el) { return !!(el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'); }
-  var raf = 0, W = 64, H = 64, WV = 0;
-  /* true when the launcher's resting place is over a button, main link or form field: Steve steps aside until it scrolls clear */
-  function covers() {
-    if (!b.hidden && WV !== innerWidth) { var m = b.getBoundingClientRect(); W = m.width; H = m.height; WV = innerWidth; }
-    var cs = getComputedStyle(b), x1 = document.documentElement.clientWidth - (parseFloat(cs.right) || 0), y1 = innerHeight - (parseFloat(cs.bottom) || 0), x0 = x1 - W, y0 = y1 - H;
-    for (var i = 0; i <= 4; i++) for (var j = 0; j <= 2; j++) {
-      var els = document.elementsFromPoint(x0 + W * i / 4, y0 + H * j / 2);
-      for (var k = 0; k < els.length; k++) { if (b.contains(els[k])) continue; if (els[k].closest('button,.pill,.btn,[role=button],input,select,textarea,summary')) return true; }
-    }
-    return false;
-  }
-  function check() {
-    raf = 0;
-    var inline = !!document.querySelector('.ai-dock.on') || [].some.call(document.querySelectorAll('#homeform,#aiform,form[role=search].hfs-ai'), seen);
-    var blocked = document.body.classList.contains('chat-open') || [].some.call(document.querySelectorAll('#gate,.cb,.xp,.ai-sheet,[aria-modal=true],dialog[open]'), open) || open(document.getElementById('hn-mob'));
-    var show = !inline && !blocked, lift = 0; /* sit above any bar fixed to the bottom of the screen */
-    [].forEach.call(document.querySelectorAll('.cg-bar,.sv-bar,.mr-tabs'), function (x) { if (seen(x) && getComputedStyle(x).position === 'fixed') lift = Math.max(lift, innerHeight - x.getBoundingClientRect().top); });
-    b.style.bottom = lift ? (lift + 12) + 'px' : '';
-    if (show && covers()) show = false;
-    if (b.hidden === show) { b.hidden = !show; if (show) b.classList.add('steve-in'); }
-  }
-  function q() { if (!raf) raf = requestAnimationFrame(check); }
-  addEventListener('scroll', q, { passive: true }); addEventListener('resize', q);
-  new MutationObserver(q).observe(document.body, { attributes: true, attributeFilter: ['class', 'hidden'], subtree: true, childList: true });
-  setTimeout(check, 400); /* after the page settles, so the launcher never flashes over the hero question box */
-  b.addEventListener('click', function () {
-    if (!window.HFSChatOpen) { location.href = '/#ask'; return; }
-    HFSChatOpen('', location.pathname);
-    try { window.HFSS && HFSS.track('steve_open', { page: location.pathname }); } catch (e) {}
-  });
-})();
+/* Steve lives in assets/steve.js; tools/build_intake.js adds it below. */
 
 /* Google favorites link: count the click as an engagement event only (not a lead, conversion or confirmed favorite). */
 document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[data-nav="google-favorites"]'); if (!a) return; try { window.HFSS && HFSS.track('google_favorites_click', { page: location.pathname }); } catch (x) {} });
+
+window.HFS_STEVE={"launcher":"concierge","timing":{"settleMs":2500,"articleSeconds":12,"articleScroll":0.25,"articleEndSeconds":3,"shortSeconds":12,"shortInteractionSeconds":2,"maxCardsPerVisit":4},"exclude":["^/(get-help|assessment|my-recovery|thank-you|contact)/","^/(become-a-trusted-partner|partner-disclosure)/","^/(privacy-policy|terms-of-service|disclaimer|ccpa-privacy-notice|state-privacy-rights|do-not-sell-or-share)/"],"emergency":["^/questions/what-to-do-if-","^/questions/what-to-save-if-your-house-is-on-fire/"],"short":["^/services/","^/(homeowners|landlords|tenants|recovery-team|reviews|about|how-it-works|locations|tools-checklist)/"],"ownerOnly":["stage4","stage5","restoration","selling","value","secure"],"rules":[{"path":"^/$","key":"home"},{"path":"^/tenants/","key":"tenant"},{"path":"^/landlords/","key":"landlord"},{"cta":"^tenant-education$","key":"tenant"},{"path":"apartment-fire|renters-insurance","key":"tenant"},{"cta":"^landlord-education$","key":"landlord"},{"cta":"^loc-landlords$","path":"/landlords/","key":"landlord"},{"cta":"^loc-landlords$","key":"place"},{"cta":"^(city-page|state-page|loc-after-a-house-fire)$","key":"place"},{"cta":"^loc-public-adjuster$","key":"dispute"},{"cta":"^loc-fire-insurance-claim$","key":"stage3"},{"cta":"^loc-fire-restoration-contractors$","key":"restoration"},{"cta":"^loc-sell-fire-damaged-house$","key":"selling"},{"cta":"^loc-repair-or-sell$","key":"stage4"},{"cta":"^loc-get-fire-department-report$","key":"report"},{"cta":"^loc-fire-victim-assistance$","key":"assistance"},{"cta":"^loc-secure-fire-damaged-property$","key":"secure"},{"path":"^/recovery/stabilize/","key":"stage1"},{"path":"^/recovery/document-evidence/","key":"stage2"},{"path":"^/recovery/insurance-claim/","key":"stage3"},{"path":"^/recovery/compare-options/","key":"stage4"},{"path":"^/recovery/restore-or-sell/","key":"stage5"},{"path":"temporary-housing","key":"housing"},{"path":"community-resources-assistance","key":"assistance"},{"path":"appeal|denied|underpaid|dispute|tactics|negotiate-insurance","key":"dispute"},{"path":"inventory|personal-property-claims","key":"inventory"},{"path":"fire-investigation|fire-report","key":"report"},{"path":"restoration|renovating|cleanup-cost|permit-inspection|home-repair-timeline|timeline-rebuild|estimate-fire-damage-costs","key":"restoration"},{"path":"repair-sell","key":"stage4"},{"path":"property-value|price-fire-damaged","key":"value"},{"cta":"^property-sale-education$","key":"selling"},{"path":"for-sale|home-sale","key":"selling"}],"prompts":{"stage1":{"q":"Unsure what to do first after the fire?","s":"Let’s work through your immediate needs.","ask":"What should I do first after a house fire?","chips":["What should I do in the first 48 hours?","When is it safe to go back inside?","Where can we stay right now?"]},"stage2":{"q":"Need help documenting what you lost?","s":"Let’s get your recovery records organized.","ask":"How do I document what I lost in the fire?","chips":["What photos should I take?","How do I make a home inventory?","Which receipts should I keep?"]},"stage3":{"q":"Feeling stuck with your insurance claim?","s":"Let’s figure out what you need next.","ask":"What should I do next with my fire insurance claim?","chips":["How do I start my insurance claim?","What should I ask the adjuster?","What if the offer seems too low?"]},"stage4":{"q":"Not sure whether to repair, rebuild or sell?","s":"Let’s compare the options for your property.","ask":"How do I decide whether to repair, rebuild or sell?","chips":["Should I repair or sell my fire-damaged house?","How do I read a restoration estimate?","What is my house worth after a fire?"]},"stage5":{"q":"Ready to move forward with your property?","s":"Let’s find the right help for your next step.","ask":"What are the next steps to restore or sell my property?","chips":["How do I choose a restoration company?","How long does rebuilding take?","What do I have to disclose if I sell?"]},"dispute":{"q":"Not sure how to respond to your insurer?","s":"Let’s look at your next step together.","ask":"How should I respond if I disagree with my insurer?","chips":["What if my claim was denied?","What if the offer seems too low?","What does a public adjuster do?"]},"restoration":{"q":"Need help comparing restoration quotes?","s":"Let’s go over what to look for.","ask":"How do I compare fire restoration quotes?","chips":["What should a restoration estimate include?","What should I ask before hiring a contractor?","How long does restoration take?"]},"selling":{"q":"Would it help to compare an as-is offer with rebuilding?","s":"Let’s look at both, side by side.","ask":"How do I compare selling as-is with rebuilding?","chips":["Should I repair or sell my fire-damaged house?","What do I have to disclose if I sell?","Who buys fire-damaged houses?"]},"value":{"q":"Wondering what your property is worth after the fire?","s":"Let’s go over what affects its value.","ask":"How does a fire affect my home’s value?","chips":["Should I repair or sell my fire-damaged house?","What lowers a fire-damaged home’s value?","Do repairs pay off before selling?"]},"inventory":{"q":"Not sure how to document your damaged belongings?","s":"Let’s go through it one room at a time.","ask":"How do I list my damaged belongings for insurance?","chips":["How do I make a home inventory?","What if I don’t have receipts?","Should I throw damaged items away?"]},"tenant":{"q":"Need help with housing, belongings or renters insurance?","s":"Let’s work out where to start.","ask":"What should a renter do after a fire?","chips":["Does renters insurance cover a fire?","Where can I stay after an apartment fire?","How do I list my damaged belongings?"]},"landlord":{"q":"Need help figuring out what’s next for your rental property?","s":"Let’s work through it step by step.","ask":"What should a landlord do after a fire at a rental?","chips":["What do I owe my tenants after a fire?","Does landlord insurance cover lost rent?","Should I repair or sell the rental?"]},"place":{"q":"Need help navigating fire recovery in {place}?","s":"Let’s find your next step.","ask":"What should I do after a house fire in {place}?","chips":["What should I do in the first 48 hours?","How do I get a copy of the fire report?","How do I start my insurance claim?"]},"housing":{"q":"Looking for a place to stay after the fire?","s":"Let’s go over your options.","ask":"How do I find temporary housing after a fire?","chips":["Does insurance pay for a hotel?","Where can we stay tonight?","What should I look for in a short-term rental?"]},"assistance":{"q":"Looking for help after a house fire?","s":"Let’s find support you can use now.","ask":"What help is available for house fire victims?","chips":["Who helps after a house fire?","Where can we stay right now?","What if I don’t have insurance?"]},"report":{"q":"Need help getting your fire report?","s":"Let’s go over who to ask and what to bring.","ask":"How do I get a copy of my fire report?","chips":["Why do I need the fire report?","Who can request a fire report?","What if the report has a mistake?"]},"secure":{"q":"Not sure how to secure a fire-damaged property?","s":"Let’s go over what to protect first.","ask":"How do I secure my house after a fire?","chips":["Who boards up a house after a fire?","Does insurance cover board-up costs?","When is it safe to go back inside?"]},"general":{"q":"Still have questions?","s":"Let’s find your next step.","ask":"","chips":["What should I do in the first 48 hours?","How do I start my insurance claim?","Should I repair or sell my fire-damaged house?"]},"home":{"q":"Not sure where to start?","s":"Let’s figure it out.","ask":"Where should I start after a house fire?","chips":["What should I do in the first 48 hours?","How do I start my insurance claim?","What can I salvage after a house fire?","Should I repair or sell my fire-damaged house?"]}}};
+/* Steve: which question fits this page. Plain rules over data/steve-config.json and the page's own metadata; no AI call.
+   Order: what the visitor confirmed (role, stage) where it fits, then the page's topic, then its stage, then the general question.
+   The page's stage is only ever a suggestion. Used by assets/steve.js in the browser and tests/steve-test.mjs in Node. */
+(function (root, f) { if (typeof module === 'object' && module.exports) module.exports = f(); else root.HFSSteveCx = f(); })(this, function () {
+  function any(list, s) { return (list || []).some(function (r) { return new RegExp(r).test(s); }); }
+  /* page: {path, cta, stage, place}; user: {role, stages} (confirmed answers only) */
+  function resolve(cfg, page, user) {
+    user = user || {}; var place = /^united states$/i.test(page.place || '') ? '' : String(page.place || '').replace(/^District of Columbia$/, 'the District of Columbia'); var p = page.path || '/', P = cfg.prompts, key = '', stages = String(page.stage || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return /^[1-5]$/.test(x); });
+    if (any(cfg.exclude, p)) return { hidden: 'excluded' };
+    if (any(cfg.emergency, p)) return { hidden: 'emergency' };
+    for (var i = 0; i < cfg.rules.length && !key; i++) { var r = cfg.rules[i]; if ((!r.path || new RegExp(r.path).test(p)) && (!r.cta || new RegExp(r.cta).test(page.cta || ''))) key = r.key; }
+    if (key === 'place' && !place) key = '';
+    if (!key) key = stages.length === 1 ? 'stage' + stages[0] : 'general';
+    var ten = user.role === 'tenant', conf = (user.stages || []).filter(function (s) { return /^[1-5]$/.test(s); });
+    if (key === 'general') { if (conf.length === 1 && !(ten && conf[0] > 3)) key = 'stage' + conf[0]; else if (user.role === 'landlord') key = 'landlord'; else if (ten) key = 'tenant'; }
+    if (ten && (cfg.ownerOnly || []).indexOf(key) > -1) key = 'tenant';
+    var t = P[key], fill = function (s) { return String(s || '').replace(/\{place\}/g, place); };
+    return { key: key, q: String(t.q).replace(/\{place\}/g, place.replace(/, [A-Z]{2}$/, '')) /* city name alone keeps the card to two lines */, s: fill(t.s), ask: fill(t.ask), chips: (t.chips || []).slice(), stages: stages,
+      kind: p === '/' ? 'home' : /^(loc-|city-page|state-page)/.test(page.cta || '') || any(cfg.short, p) ? 'short' : 'article' };
+  }
+  /* reading time and place needed before the card may show; e: {t seconds visible, scroll 0-1 furthest, fits page barely scrolls, end end of content reached, touched} */
+  function engaged(cfg, kind, e) {
+    var T = cfg.timing; if (kind === 'home') return true; /* the question box leaving the screen, plus the settle time, is the test */
+    if (kind === 'short') return e.t >= T.shortSeconds || (e.touched && e.t >= T.shortInteractionSeconds);
+    return (e.t >= T.articleSeconds && (e.fits || e.scroll >= T.articleScroll)) || (e.end && e.t >= T.articleEndSeconds);
+  }
+  /* what shows once everything else allows it: the card, or only the small avatar */
+  function mode(cfg, v) { return v.dismissed || v.opened || v.usedInline || v.submitted || (!v.counted && (v.cards || 0) >= cfg.timing.maxCardsPerVisit) ? 'avatar' : 'card'; }
+  return { resolve: resolve, engaged: engaged, mode: mode };
+});
+/* ---------- Steve, the floating recovery concierge (brief of Dec 21 2026). Added to intake.js by tools/build_intake.js together with
+   steve-context.js and data/steve-config.json (words, rules, timings, on/off). Steve is only a door to the assistant the site already has:
+   same window, endpoint, limits, answers and next steps as the question boxes on the pages. Every request for help goes to Start Here. ---------- */
+(function () {
+  'use strict';
+  var CFG = window.HFS_STEVE, CX = window.HFSSteveCx; if (!CFG || !CX) return;
+  var path = location.pathname, D = document, ss = window.sessionStorage;
+  function get(k) { try { return JSON.parse(ss.getItem(k) || 'null'); } catch (e) { return null; } }
+  function put(k, v) { try { ss.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function meta(n) { var m = D.querySelector('meta[name="' + n + '"]'); return m ? m.content : ''; }
+  function track(n, p) { try { window.HFSS && HFSS.track(n, p || {}); } catch (e) {} }
+  var ST = get('hfs_st') || {}; function save() { put('hfs_st', ST); } /* this visit only: dismissed, opened, cards shown */
+
+  function user() { /* confirmed answers only: an earlier form, or the request sent in this visit */
+    var f = (window.HFSS && HFSS.state && HFSS.state.facts) || {}, t = get('hfs_ty') || {}, r = String(t.role || f.role || '');
+    return { role: /tenant|renter/i.test(r) ? 'tenant' : /landlord/i.test(r) ? 'landlord' : r ? 'homeowner' : '', stages: (t.stages || []).map(function (s) { return String(s).replace(/^s/, ''); }) };
+  }
+  function page() { var j = D.querySelector('.cg-j5[data-stage]'), s = meta('hfs-stage'); return { path: path, cta: meta('hfs-cta'), stage: /[1-5]/.test(s) ? s : s ? '' : j ? j.getAttribute('data-stage') : '', place: meta('hfs-place') }; }
+  var C = CX.resolve(CFG, page(), user());
+  window.HFSSteveCtx = function () { return C; };
+
+  /* ---------- one way to ask for help: Start Here. The link carries stage, page and choice; the rest stays in this tab. ---------- */
+  function ctx(entry, id, q) { var c = get('hfs_sc') || {}; c.c = { u: path, id: String(id || '').slice(0, 40), e: entry }; if (q) c.q = String(q).slice(0, 500); else delete c.q; c.ts = Date.now(); put('hfs_sc', c); }
+  function href(base, entry, call) {
+    var u = new URL(base || '/get-help/', location.origin), q = u.searchParams; if (u.pathname !== '/get-help/') { u = new URL('/get-help/', location.origin); q = u.searchParams; }
+    q.set('entry', entry); if (call) q.set('callback', '1');
+    if (!q.get('stage') && C.stages && C.stages.length) q.set('stage', C.stages.join(','));
+    if (!q.get('from') && path !== '/' && /^\/[a-z0-9\/-]*$/i.test(path) && !/^\/(get-help|my-recovery|thank-you)\//.test(path)) q.set('from', path);
+    if (!q.get('role')) { var r = /^\/(tenant|landlord|homeowner)s\//.exec(path); if (r) q.set('role', r[1]); }
+    return u.pathname + u.search;
+  }
+  window.HFSStartHere = {
+    callback: function (o) { o = o || {}; var e = o.source === 'steve' ? 'steve' : 'ai'; ctx(e, 'callback', o.question); track('steve_service_click', { action: 'callback', source: e }); location.href = href('', e, true); },
+    /* the assistant could not answer: carry the question to Start Here, where the visitor sees it and can change it */
+    fallback: function (c, q) {
+      var e = c.closest('.chat') ? 'steve' : 'ai'; c.innerHTML = '';
+      var w = D.createElement('div'); w.className = 'team-ask';
+      w.innerHTML = '<h4>I\u2019m sorry, I can\u2019t answer that right now.</h4><p>Please try again in a moment. If you\u2019d like a person to help, our team can take it from here, and your question comes with you.</p><div class="ans-act"><button type="button" class="pill">Get Help From Our Team</button><a class="ans-no" href="/guides/">Browse free guides</a></div>';
+      w.querySelector('button').onclick = function () { ctx(e, 'unanswered', q); track('steve_service_click', { action: 'unanswered', source: e }); location.href = href('', e); };
+      c.appendChild(w);
+    }
+  };
+  D.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('.chat a[href],.ai-ans a[href]'); if (!a) return;
+    var inS = !!a.closest('.chat'), e = inS ? 'steve' : 'ai', h = a.getAttribute('href');
+    if (/^\/get-help\//.test(h) || /offer=consultation/.test(h)) {
+      var id = (a.getAttribute('data-nav') || '').replace(/^ai-action-/, '') || (/consultation/.test(h) ? 'consultation' : 'get-help');
+      a.setAttribute('href', href(h, e, /offer=consultation/.test(h))); ctx(e, id); track('steve_service_click', { action: id, source: e });
+    } else if (/^\/[a-z0-9]/.test(h) && a.closest('.ans-edu,.ans-arts,.ai-next')) track('steve_education_click', { resource: h.slice(0, 60), source: e });
+  }, true);
+
+  /* ---------- Steve's window: the site's assistant window, as a compact panel (bottom sheet on phones) ---------- */
+  function win() { return D.querySelector('.chat'); }
+  var mine = false, back = false;
+  function openPanel(how) {
+    if (!window.HFSChatOpen) { location.href = '/#ask'; return; }
+    var sb = innerWidth - D.documentElement.clientWidth; if (sb > 0) D.body.style.paddingRight = sb + 'px'; /* no sideways jump when the page stops scrolling */
+    HFSChatOpen('', path); var c = win(); mine = true; c.classList.remove('full'); c.classList.add('sp');
+    var i = c.querySelector('#chat-q'), talk = !!c.querySelector('.msg-u');
+    if (!talk && !i.value && C.ask) i.value = C.ask; /* ready to edit or send; never sent for the visitor */
+    var touch = window.matchMedia && matchMedia('(pointer:coarse)').matches;
+    setTimeout(function () { var b = c.querySelector('.chat-box'); if (touch) { b.setAttribute('tabindex', '-1'); b.focus(); i.setSelectionRange(0, 0); i.scrollLeft = 0; } else { i.focus(); i.setSelectionRange(0, i.value.length, 'backward'); i.scrollLeft = 0; } }, 90);
+    ST.o = 1; save(); var s = get('hfs_sc') || {}; s.o = { u: path }; s.ts = Date.now(); put('hfs_sc', s);
+    track('steve_open', { variant: how, category: C.key || '', placement: dev() }); check();
+  }
+  D.addEventListener('hfs:chat-ask', function () { ST.o = 1; save(); track('steve_question', { category: C.key || '', source: mine ? 'steve' : 'ai' }); });
+  D.addEventListener('hfs:chat-close', function () { var c = win(); if (c) c.classList.remove('sp'); D.body.style.paddingRight = ''; back = mine; mine = false; okAt = 1; check(); });
+  D.addEventListener('keydown', function (e) { /* keep the keyboard inside the open window */
+    var c = win(); if (e.key !== 'Tab' || !c || c.hidden) return;
+    var f = [].filter.call(c.querySelectorAll('a[href],button,input,textarea,select'), function (x) { return !x.disabled && x.getClientRects().length; }); if (!f.length) return;
+    var a = D.activeElement, first = f[0], last = f[f.length - 1];
+    if (!c.contains(a)) { e.preventDefault(); first.focus(); } else if (e.shiftKey && (a === first || a.classList.contains('chat-box'))) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+  });
+  if (window.visualViewport) visualViewport.addEventListener('resize', function () { var c = win(); if (!c) return; /* phone keyboard open: keep the question box above it */
+    var kb = c.classList.contains('sp') && innerHeight - visualViewport.height > 120; c.style.height = kb ? visualViewport.height + 'px' : ''; c.style.bottom = kb ? 'auto' : ''; });
+
+  function dev() { return innerWidth <= 700 ? 'mobile' : 'desktop'; }
+  var el = null, shown = '', okAt = 0, okT = 0;
+  function check() {}
+  if (location.hash === '#steve') { try { history.replaceState(null, '', path + location.search); } catch (e) {} setTimeout(function () { openPanel('return'); }, 60); } /* "Go back to Steve" on Start Here */
+  if (CFG.launcher !== 'concierge' || /[?&]steve=0\b/.test(location.search) || C.hidden || !window.HFSSteve) return;
+
+  /* ---------- the card and the small avatar ---------- */
+  el = D.createElement('aside'); el.className = 'steve-c'; el.hidden = true; el.setAttribute('aria-label', 'Steve, AI recovery guide');
+  el.innerHTML = '<div class="steve-card"><button type="button" class="steve-go"><span class="steve-av">' + HFSSteve(68) + '</span><span class="steve-t"><span class="steve-k">Steve \u00b7 AI recovery guide</span><b class="steve-q"></b><span class="steve-s"></span><span class="steve-a">Talk to Steve <i aria-hidden="true">\u2192</i></span></span></button>'
+    + '<button type="button" class="steve-x" aria-label="Minimize Steve"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+    + '<button type="button" class="steve-l" aria-label="Open Steve, your AI recovery guide" title="Ask Steve">' + HFSSteve(56) + '</button>';
+  D.body.appendChild(el);
+  var card = el.querySelector('.steve-card'), mini = el.querySelector('.steve-l');
+  function words() { mini.title = 'Steve, AI recovery guide: ' + C.q; el.querySelector('.steve-q').textContent = C.q; el.querySelector('.steve-s').textContent = C.s; }
+  words();
+  D.addEventListener('hfs:session', function () { if (shown) return; C = CX.resolve(CFG, page(), user()); if (!C.hidden) words(); });
+
+  var E = { t: 0, scroll: 0, fits: false, end: false, touched: false }, engaged = false, counted = false, usedInline = false, size = {}, raf = 0, told = {};
+  function mode() { return CX.mode(CFG, { dismissed: ST.d, opened: ST.o, cards: ST.n, counted: counted, usedInline: usedInline, submitted: !!get('hfs_ty') }); }
+  function inView(x) { if (!x || !x.getClientRects().length) return false; var r = x.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && getComputedStyle(x).visibility !== 'hidden'; }
+  function open(x) { return !!(x && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden'); }
+  /* the quiz that follows along beside an article (sticky) is on screen for the whole read. Until someone starts it, it does not send Steve
+     away; he only keeps clear of it. Every other form or question box on screen does. */
+  var started = [];
+  function side(x) { var f = x.closest('form'); return f && f.getAttribute('role') !== 'search' ? stick(f) : null; }
+  function stick(x) { if (innerWidth <= 700) return null; for (var n = x; n && n !== D.body; n = n.parentElement) if (getComputedStyle(n).position === 'sticky') return n; return null; }
+  function sides() { return [].filter.call([].map.call(D.querySelectorAll('main form,aside form,aside .card'), function (f) { return f.tagName === 'FORM' ? side(f) : stick(f); }), function (n) { return n && inView(n); }); }
+  /* a question box, an answer being read, or any form field on the page is on screen: Steve stays away */
+  function busyPage() {
+    if ([].some.call(D.querySelectorAll('form input,form textarea,form select,form button,#hfs-intake,.ai-ans:not([hidden])'), function (x) { return !x.closest('header,nav,.chat,.steve-c') && x.type !== 'hidden' && !x.classList.contains('in-hp') && x.name !== 'company_website' && inView(x) && (started.indexOf(x.closest('form')) > -1 || !side(x)); })) return true;
+    var a = D.activeElement; return !!(a && !a.closest('.chat') && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && !/^(checkbox|radio|button|submit)$/.test(a.type || ''));
+  }
+  function blocked() { return D.body.classList.contains('chat-open') || !!D.fullscreenElement || [].some.call(D.querySelectorAll('#gate,.gate,.cb,.xp,.ai-sheet,[aria-modal=true],dialog[open],[data-consent-banner]'), open) || open(D.getElementById('hn-mob')); }
+  function sizeOf(m) { var k = m + innerWidth; if (!size[k]) { var h = el.hidden, a = card.hidden, b = mini.hidden; el.style.visibility = 'hidden'; el.hidden = false; card.hidden = m !== 'card'; mini.hidden = m === 'card'; var r = el.getBoundingClientRect(); size[k] = [r.width, r.height]; el.hidden = h; card.hidden = a; mini.hidden = b; el.style.visibility = ''; } return size[k]; }
+  /* a button, form field, footer link, 911 number or safety notice is where Steve would sit: step aside */
+  function covers(m, lift) {
+    var z = sizeOf(m), g = innerWidth <= 700 ? 12 : 18, x1 = D.documentElement.clientWidth - g, y1 = innerHeight - (lift || 0) - g, x0 = x1 - z[0], y0 = y1 - z[1], nx = m === 'card' ? 8 : 2, ny = m === 'card' ? 4 : 2;
+    if (sides().some(function (n) { var r = n.getBoundingClientRect(); return r.left < x1 && r.right > x0 + 2 && r.top < y1 && r.bottom > y0; })) return 'side';
+    for (var i = 0; i <= nx; i++) for (var j = 0; j <= ny; j++) { var L = D.elementsFromPoint(x0 + z[0] * i / nx, y0 + z[1] * j / ny);
+      for (var k = 0; k < L.length; k++) if (!el.contains(L[k]) && L[k].closest('button,.pill,.btn,[role=button],input,select,textarea,summary,footer a,a[href^="tel:"],.qa-alert,.hh-urgent,[role=alert]')) return true; }
+    return false;
+  }
+  function hide() { if (!el.hidden) { if (el.contains(D.activeElement)) D.activeElement.blur(); el.hidden = true; } shown = ''; }
+  check = function () {
+    raf = 0; clearTimeout(okT);
+    var vh = innerHeight, dh = D.documentElement.scrollHeight - vh; E.scroll = Math.max(E.scroll, dh > 0 ? scrollY / dh : 1); E.fits = dh < vh * 0.6;
+    var end = D.getElementById('next-step') || D.querySelector('.sh-strip'); if (end && end.getBoundingClientRect().top < vh) E.end = true;
+    var m = mode(), lift = 0;
+    [].forEach.call(D.querySelectorAll('.cg-bar,.sv-bar,.mr-tabs'), function (x) { if (getComputedStyle(x).position === 'fixed' && inView(x)) lift = Math.max(lift, vh - x.getBoundingClientRect().top); });
+    var held = shown === 'card' && card.contains(D.activeElement) && D.activeElement.matches(':focus-visible'); /* do not pull it from under the keyboard */
+    if (m === 'card' && !held && covers(m, lift) === 'side') m = 'avatar'; /* no room for the card beside the form: only the avatar */
+    if (blocked() || busyPage() || (!held && covers(m, lift))) { okAt = 0; hide(); return; }
+    if (!engaged && !(engaged = mode() === 'avatar' && (ST.d || ST.o) ? E.t >= 2 || okAt === 1 : CX.engaged(CFG, C.kind, E))) return;
+    if (!told.e) { told.e = 1; track('steve_eligible', { variant: m, category: C.key, placement: dev() }); }
+    if (!okAt) okAt = Date.now(); var wait = okAt + CFG.timing.settleMs - Date.now();
+    if (!shown && wait > 0) { okT = setTimeout(check, wait + 20); return; }
+    el.style.bottom = lift ? (lift + (innerWidth <= 700 ? 12 : 18)) + 'px' : '';
+    if (shown !== m) { card.hidden = m !== 'card'; mini.hidden = m === 'card'; el.hidden = false; shown = m; el.classList.remove('steve-in'); void el.offsetWidth; el.classList.add('steve-in');
+      if (!told[m]) { told[m] = 1; track('steve_impression', { variant: m, category: C.key, placement: dev() }); }
+      if (m === 'card' && !counted) { counted = true; ST.n = (ST.n || 0) + 1; save(); } }
+    if (back) { back = false; if (shown === 'avatar') mini.focus({ preventScroll: true }); }
+  };
+  function q() { if (!raf) raf = requestAnimationFrame(check); }
+  addEventListener('scroll', q, { passive: true }); addEventListener('resize', q); D.addEventListener('focusin', q); D.addEventListener('focusout', q);
+  new MutationObserver(function (l) { if (l.some(function (x) { return !el.contains(x.target); })) q(); }).observe(D.body, { attributes: true, attributeFilter: ['class', 'hidden'], subtree: true, childList: true });
+  D.addEventListener('submit', function (e) { if (/^(homeform|aiform)$/.test(e.target.id || '')) usedInline = true; }, true);
+  ['pointerdown', 'keydown'].forEach(function (n) { D.addEventListener(n, function (e) { var f = e.target.closest && e.target.closest('main form,aside form'); if (f && started.indexOf(f) < 0 && f.getAttribute('role') !== 'search') { started.push(f); q(); } else if (e.target.closest && e.target.closest('main')) E.touched = true; }, { passive: true }); });
+  setInterval(function () { if (!D.hidden && !engaged) { E.t++; q(); } }, 1000);
+  function dismiss(e) { ST.d = 1; save(); track('steve_dismiss', { category: C.key, placement: dev() }); okAt = 1; shown = ''; back = !!(e && e.detail === 0); check(); }
+  el.querySelector('.steve-go').onclick = function () { openPanel('card'); };
+  el.querySelector('.steve-x').onclick = function (e) { e.stopPropagation(); dismiss(e); };
+  mini.onclick = function () { openPanel('avatar'); };
+  card.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); dismiss({ detail: 0 }); } });
+  q();
+})();
