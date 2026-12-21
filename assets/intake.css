@@ -105,15 +105,25 @@
 .steve-l[hidden]{display:none}
 .steve-l:hover{border-color:#076fa3}
 .steve-l:focus-visible{outline:3px solid #076fa3;outline-offset:3px}
-.steve-av{width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;display:block}
-.steve-av svg{width:100%;height:100%;display:block}
+.steve-av{width:52px;height:52px;flex:none;display:block}
+.steve-av img,.steve-w img,.steve-m img,.chat-who img{display:block;border-radius:50%}
 .steve-t b{display:block;font-size:15px}
 .steve-t small{display:block;font-size:12px;color:#5b6678}
 .steve-in{animation:stin .25s ease both}
 @keyframes stin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.steve-in{animation:none}}
-@media (max-width:600px){.steve-l{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:5px}.steve-t{display:none}.steve-av{width:48px;height:48px}}
-.hfs-steve .chat-welcome .chat-av svg{width:56px;height:56px}
+@media (max-width:600px){.steve-l{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:5px}.steve-t{display:none}}
+/* Steve in the assistant window */
+.chat-side .chat-logo{display:none}
+.chat-hs .chat-who{display:flex;align-items:center;gap:10px;min-width:0}
+.chat-hs .chat-who img{width:44px;height:44px;flex:none}
+.chat-hs .chat-who b{margin:0;padding:0;font-size:16px;line-height:1.25;text-align:left}
+.chat-hs .chat-who small{display:block;font-size:12.5px;font-weight:500;color:#4b5870}
+.steve-w{display:block;width:64px;margin:0 auto 10px}
+.steve-m{display:block;position:relative;width:36px;height:36px;flex:none}
+.chat-welcome .chat-lim{font-size:13px;color:#4b5870}
+.chat-human{display:block;margin:4px auto 0;min-height:36px;padding:4px 10px;background:none;border:0;color:#05299b;font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.chat-human:focus-visible{outline:3px solid #076fa3;outline-offset:2px;border-radius:6px}
 /* Google favorites link (item 6): quiet secondary row under the byline */
 .g-fav{margin:-4px 0 16px;font-size:14px}
 .g-fav a{display:inline-flex;align-items:center;gap:6px;min-height:32px;color:#3b4a63;text-decoration:underline;text-underline-offset:3px}

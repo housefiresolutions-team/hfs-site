@@ -94,7 +94,7 @@ function mount(root, opt) {
   var sug = []; var st = qs.get('stage') || '';
   var LEG = { first48: 's1', cleanup: 's1', insurance: 's3', rebuild: 's4' }; if (LEG[st]) st = LEG[st];
   st.split(',').forEach(function (x) { x = /^[1-5]$/.test(x) ? 's' + x : x; if (STAGE_URL[x] && sug.indexOf(x) < 0) sug.push(x); });
-  var S = { t0: Date.now(), i: 0, a: {}, suggested: sug, editing: false, busy: false, done: false, from: from, entry: qs.get('entry') === 'start-here' ? 'start-here' : 'get-help' };
+  var S = { t0: Date.now(), i: 0, a: {}, suggested: sug, editing: false, busy: false, done: false, from: from, entry: /^(start-here|ai|steve)$/.test(qs.get('entry') || '') ? qs.get('entry') : 'get-help' };
   var a = S.a;
   /* known answers: a role from the link or an earlier verified form, contact details the visitor gave before (editable) */
   var r = (qs.get('role') || '').toLowerCase(); if (r === 'owner') r = 'homeowner'; if (ROLE[r]) a.role = r;
@@ -398,29 +398,41 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   if ($('gsub') && $('gterms')) window.HFSGate7('');
 })();
 
-/* ---------- Steve, the AI fire recovery guide (item 3). PREVIEW: shown on hfs-staging.pages.dev only until the owner approves
-   the name and avatar. Steve is a launcher for the same assistant window the site already has (same endpoint, prompt, answer
+/* ---------- Steve, the AI fire recovery guide (item 3). Avatar and
+   welcome copy supplied by the owner on Dec 21 2026. Steve is a launcher for the same assistant window the site already has (same endpoint, prompt, answer
    format, limits and safety rules), so the inline boxes and Steve give the same answers. Visibility: hidden while any inline
    question box or the mobile AI bar is on screen, while a dialog, the menu or the chat is open, and on the intake page. ---------- */
 (function () {
-  if (!/(^|\.)hfs-staging\.pages\.dev$/.test(location.hostname) && !window.HFS_STEVE_LIVE) return;
   if (/[?&]steve=0\b/.test(location.search)) return;
   document.documentElement.classList.add('hfs-steve');
   if (/^\/(get-help|my-recovery|thank-you)\//.test(location.pathname)) return;
-  var AV = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="32" fill="#e8f1fb"/><path d="M11 60c2-11 10-17 21-17s19 6 21 17z" fill="#05299b"/><path d="M26 43l6 7 6-7" fill="#fff"/><path d="M29.5 47.5h5l-1 9h-3z" fill="#f27a12"/><ellipse cx="19.5" cy="30" rx="2.6" ry="3.6" fill="#e9b892"/><ellipse cx="44.5" cy="30" rx="2.6" ry="3.6" fill="#e9b892"/><ellipse cx="32" cy="29" rx="12.5" ry="14" fill="#f1c7a3"/><path d="M19.5 27c-.5-9 5.5-14.5 12.5-14.5S45 18 44.5 27c-2.5-4.5-7-6.5-12.5-6.5s-10 2-12.5 6.5z" fill="#4a3426"/><circle cx="27" cy="29.5" r="1.7" fill="#1f2937"/><circle cx="37" cy="29.5" r="1.7" fill="#1f2937"/><path d="M24.5 25.5q2.5-1.6 5 0M34.5 25.5q2.5-1.6 5 0" stroke="#4a3426" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M27 35.5q5 4 10 0" stroke="#9a4a2a" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>';
-  var GREET = 'Hi, I\u2019m Steve, your AI fire recovery guide. Tell me what\u2019s happening, and I\u2019ll help you figure out your next step.';
+  if (!window.HFSSteve) return;
   var b = document.createElement('button'); b.type = 'button'; b.className = 'steve-l'; b.hidden = true;
   b.setAttribute('aria-label', 'Ask Steve, your AI fire recovery guide');
-  b.innerHTML = '<span class="steve-av">' + AV + '</span><span class="steve-t"><b>Ask Steve</b><small>AI recovery guide</small></span>';
+  b.innerHTML = '<span class="steve-av">' + HFSSteve(52) + '</span><span class="steve-t"><b>Ask Steve</b><small>AI recovery guide</small></span>';
   document.body.appendChild(b);
+  b.hidden = false; (function () { var m = b.getBoundingClientRect(); if (m.width) { W = m.width; H = m.height; } })(); b.hidden = true;
   function seen(el) { if (!el) return false; var r = el.getBoundingClientRect(); if (!r.width && !r.height) return false; var cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') return false; return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }
   function open(el) { return !!(el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'); }
-  var raf = 0;
+  var raf = 0, W = 64, H = 64, WV = 0;
+  /* true when the launcher's resting place is over a button, main link or form field: Steve steps aside until it scrolls clear */
+  function covers() {
+    if (!b.hidden && WV !== innerWidth) { var m = b.getBoundingClientRect(); W = m.width; H = m.height; WV = innerWidth; }
+    var cs = getComputedStyle(b), x1 = document.documentElement.clientWidth - (parseFloat(cs.right) || 0), y1 = innerHeight - (parseFloat(cs.bottom) || 0), x0 = x1 - W, y0 = y1 - H;
+    for (var i = 0; i <= 4; i++) for (var j = 0; j <= 2; j++) {
+      var els = document.elementsFromPoint(x0 + W * i / 4, y0 + H * j / 2);
+      for (var k = 0; k < els.length; k++) { if (b.contains(els[k])) continue; if (els[k].closest('button,.pill,.btn,[role=button],input,select,textarea,summary')) return true; }
+    }
+    return false;
+  }
   function check() {
     raf = 0;
     var inline = !!document.querySelector('.ai-dock.on') || [].some.call(document.querySelectorAll('#homeform,#aiform,form[role=search].hfs-ai'), seen);
     var blocked = document.body.classList.contains('chat-open') || [].some.call(document.querySelectorAll('#gate,.cb,.xp,.ai-sheet,[aria-modal=true],dialog[open]'), open) || open(document.getElementById('hn-mob'));
-    var show = !inline && !blocked;
+    var show = !inline && !blocked, lift = 0; /* sit above any bar fixed to the bottom of the screen */
+    [].forEach.call(document.querySelectorAll('.cg-bar,.sv-bar,.mr-tabs'), function (x) { if (seen(x) && getComputedStyle(x).position === 'fixed') lift = Math.max(lift, innerHeight - x.getBoundingClientRect().top); });
+    b.style.bottom = lift ? (lift + 12) + 'px' : '';
+    if (show && covers()) show = false;
     if (b.hidden === show) { b.hidden = !show; if (show) b.classList.add('steve-in'); }
   }
   function q() { if (!raf) raf = requestAnimationFrame(check); }
@@ -430,10 +442,6 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   b.addEventListener('click', function () {
     if (!window.HFSChatOpen) { location.href = '/#ask'; return; }
     HFSChatOpen('', location.pathname);
-    var box = document.querySelector('.chat'); if (!box) return;
-    var h = box.querySelector('.chat-h b'); if (h) h.textContent = 'Steve \u00b7 Your AI Fire Recovery Guide';
-    var w = box.querySelector('.chat-welcome');
-    if (w && !w.getAttribute('data-steve')) { w.setAttribute('data-steve', '1'); var av = w.querySelector('.chat-av'); if (av) av.innerHTML = AV; var h3 = w.querySelector('h3'); if (h3) h3.textContent = 'Hi, I\u2019m Steve.'; var p = w.querySelector('p'); if (p) p.textContent = GREET + ' I\u2019m an AI guide, not a person, a licensed professional or an emergency service. In an emergency, call 911.'; }
     try { window.HFSS && HFSS.track('steve_open', { page: location.pathname }); } catch (e) {}
   });
 })();

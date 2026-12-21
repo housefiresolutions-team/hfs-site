@@ -38,7 +38,8 @@ async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new Text
 function toSheet(env, ctx, kind, data) {
   if (!env.SHEET_WEBHOOK_URL || !env.SHEET_TOKEN) return;
   const p = fetch(env.SHEET_WEBHOOK_URL, { method: 'POST', headers: { 'content-type': 'text/plain' }, redirect: 'follow',
-    body: JSON.stringify({ token: env.SHEET_TOKEN, kind, ts: new Date().toISOString(), ...data }) }).catch(() => {});
+    body: JSON.stringify({ token: env.SHEET_TOKEN, kind, ts: new Date().toISOString(), ...data }) })
+    .then(async r => { if (!data.mail || !data.lead_id) return; let j = null; try { j = await r.json(); } catch (e) {} await setNotify(env, data.lead_id, j && j.notified === true ? 'sent' : j && j.notified === false ? 'failed' : 'unconfirmed'); }).catch(async () => { if (data.mail && data.lead_id) await setNotify(env, data.lead_id, 'failed'); });
   if (ctx && ctx.waitUntil) ctx.waitUntil(p);
 }
 
@@ -312,35 +313,168 @@ async function recordNeeds(env, vid, cid, source, page, conv, needs) {
   try { await setFacts(env, vid, { immediate_needs: needs.join(', ') }, 'form'); } catch (e) {}
 }
 const htmlEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// "New HFS Lead: [Conversion Page Title] | [Conversion Page URL]". Off until RESEND_API_KEY, LEAD_NOTIFY_TO and LEAD_FROM (or AUTH_FROM) are set.
-function leadEmail(env, rec, x) {
-  const origin = String(env.SITE_ORIGIN || 'https://housefiresolutions.com').replace(/\/$/, '');
-  const at = x.attr || {}, conv = at.conv || {}, page = conv.u || rec.page || '/';
-  const title = (conv.t || page).replace(/\s*\|\s*House Fire Solutions.*$/i, '');
-  const url = origin + page;
-  const subject = clip(('New HFS Lead: ' + title + ' | ' + url).replace(/[\r\n]+/g, ' '), 250);
-  const tl = t => !t ? 'Not recorded' : [t.source || (t.ref ? t.ref : 'direct'), t.medium, t.campaign && 'campaign ' + t.campaign, t.term && 'term ' + t.term, t.content && 'content ' + t.content, t.click && t.click + ' present', t.landing && 'landed on ' + t.landing, t.ts && t.ts.slice(0, 16).replace('T', ' ') + ' UTC'].filter(Boolean).join(' · ');
-  const rows = [['Request', rec.type], ['Name', rec.name], ['Email', rec.email || 'Not given'], ['Phone', rec.phone || 'Not given'], ['Property', rec.property_address || 'Not given'],
-    ['How we can help', (x.needs && x.needs.length) ? x.needs.map(n => NEED_LABEL[n] || n).join('\n') : 'Not asked on this form'],
-    ...(x.extra || []), ['Converted on', title + '\n' + url], ['Conversion ID', x.conv || 'none'], ['Submitted', now().slice(0, 16).replace('T', ' ') + ' UTC'],
-    ['First touch', tl(at.first)], ['Latest non-direct touch', tl(at.latest)]];
-  const jr = (at.journey || []).map((j, i) => (i + 1) + '. ' + (j.t || j.u) + ' (' + origin + j.u + ')');
-  const text = rows.map(r => r[0] + ': ' + r[1]).join('\n') + '\n\nPages this visit:\n' + (jr.join('\n') || 'Not recorded') + (at.limited ? '\n\nThe visitor has Global Privacy Control or Do Not Track on: campaign details were not kept.' : '');
-  const html = '<div style="font:15px/1.5 Arial,sans-serif;color:#0f172a"><h2 style="color:#05299b;margin:0 0 12px">New HFS Lead</h2><table cellpadding="6" style="border-collapse:collapse">'
-    + rows.map(r => '<tr><th align="left" valign="top" style="border-bottom:1px solid #e2e8f0;white-space:nowrap">' + htmlEsc(r[0]) + '</th><td style="border-bottom:1px solid #e2e8f0">' + htmlEsc(r[1]).replace(/\n/g, '<br>') + '</td></tr>').join('')
-    + '</table><h3 style="color:#05299b">Pages this visit</h3><ol>' + ((at.journey || []).map(j => '<li>' + htmlEsc(j.t || j.u) + ' <span style="color:#64748b">' + htmlEsc(origin + j.u) + '</span></li>').join('') || '<li>Not recorded</li>') + '</ol>'
-    + (at.limited ? '<p style="color:#64748b">The visitor has Global Privacy Control or Do Not Track on: campaign details were not kept.</p>' : '') + '</div>';
-  return { subject, text, html };
+// ---------------------------------------------------------------------------------------------------------------
+// Internal "New HFS Lead" email (Monday Dec 21 2026, round 2, item 1). ONE renderer for every form. The same
+// { subject, text, html } goes to the Google Sheet script (which mails it) or to Resend, never both.
+// Never shown: raw JSON, internal codes, blank fields, repeated answers. Unknown fields fall back to readable words.
+// ---------------------------------------------------------------------------------------------------------------
+const NEED_STAFF = { 'restoration-quote': 'Free fire restoration quote', 'insurance-review': 'Help reviewing and understanding my insurance claim', 'legal-options': 'Exploring my legal options', 'home-value': 'What my home is worth in its current condition', 'rebuild-repair': 'Help exploring rebuilding or repair options', 'cash-offer': 'An as-is cash offer if I decide to sell', 'no-help': 'No additional help needed right now', 'housing-help': 'Temporary housing or relocation resources', 'belongings-help': 'Help documenting my damaged belongings', 'recovery-guidance': 'Personalized recovery guidance', 'not-sure': 'Not sure what help is needed yet' };
+const FORM_NAME = { 'get-help': 'Get Help form', 'checklist-download': 'Free checklist form', 'tool-request': 'Tool request form', 'callback-request': 'Call-back request form', 'expert-chat': 'Guided request chat', 'expert-chat-start': 'Guided request chat (contact details only so far)', 'ask-team': 'Question for our team', 'ai-more': 'Keep asking the AI form', assessment: 'Recovery assessment', guide: 'Personalized Next Steps Guide form', 'state-guide-request': 'State guide request', 'service-plan': 'Services: recovery plan form', 'service-team': 'Services: recovery team form', 'dashboard-team': 'My Fire Recovery team request', 'partner-application': 'Trusted Partner application', 'partner-waitlist': 'Partner expansion waitlist' };
+const ANSWER_LABEL = { living: 'Living situation', insurance: 'Insurance coverage', insured: 'Insurance coverage', renters_insurance: 'Renters insurance', claim: 'Claim status', claim_status: 'Claim status', claim_filed: 'Claim filed', wants_claim_help: 'Wants help with the claim', path: 'Property goal', goal: 'Property goal', need_rental: 'Needs a new place to live', new_rental_area: 'Area for a new rental', where: 'Property location', location: 'Property location', city: 'City', state: 'State', zip: 'ZIP code', urgency: 'How soon they need help', pros_hired: 'Professionals already hired', pros_needed: 'Professionals needed', property_type: 'Property type', damage_level: 'Damage level', situation: 'What happened', fire_date: 'Fire date', category: 'Introduction requested', website: 'Website' };
+const ANSWER_VALUE = {
+  living: { landlord: { occupied: 'Tenants are still living there', displaced: 'Tenants have been displaced', vacant: 'Vacant at the time of the fire' }, tenant: { settled: 'Has somewhere to stay', temp: 'Needs temporary housing', relocate: 'Needs to find a new place to live' }, owner: { yes: 'Can stay in the home', temp: 'Cannot stay there; needs temporary housing', staying: 'Cannot stay there, but has somewhere to stay' } },
+  claim: { 'not-filed': 'Not filed yet', open: 'Filed and in progress', disputed: 'Denied, underpaid or in dispute', settled: 'Settled' },
+  path: { restore: 'Restore or rebuild', sell: 'Sell as-is', compare: 'Compare restoring and selling', return: 'Return home when it is repaired', relocate: 'Relocate', unsure: 'Still deciding' } };
+// answers shown in their own section, or internal bookkeeping that staff should not see
+const ANSWER_SKIP = /^(role|needs|stages?|stages_confirmed|stages_suggested|services|other_services|source|source_page|entry|placement|page|page_topic|tier|zip_confirmed|marketing_opt_in|partner_share_permission|preferred_time|timezone|question|note|fire_details|service_ideas|extra|first_message|need|hp|company_website|elapsed_ms|coverage_status|referral_authorized|permission_to_share_summary|preferred_contact|last_name|recovery_step|consent|terms_accepted)$|token|secret|password|(^|_)id$/i;
+const uncode = v => { const s = String(v).trim(); return /^[a-z0-9]+([_-][a-z0-9]+)+$/.test(s) && !/^\d[\d-]*$/.test(s) ? (s.charAt(0).toUpperCase() + s.slice(1)).replace(/[_-]+/g, ' ') : s; };
+const normTxt = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const unent = s => String(s).replace(/&(amp|lt|gt|quot|#0?39|rsquo|lsquo|ndash|mdash|trade|reg|nbsp);/g, (m, c) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#039': "'", rsquo: '\u2019', lsquo: '\u2018', ndash: '\u2013', mdash: '\u2014', trade: '\u2122', reg: '\u00ae', nbsp: ' ' }[c]));
+const cleanTitle = t => unent(String(t || '')).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').replace(/^\s*House Fire Solutions(\u2122|\u00ae)?\s*\|\s*/i, '').replace(/\s*\|\s*House Fire Solutions.*$/i, '').trim().slice(0, 140);
+const sitePath = v => { v = String(v || '').split(/[?#]/)[0].slice(0, 200); return /^\/[a-z0-9\/._-]*$/i.test(v) && !/^\/\//.test(v) ? v : ''; };
+// Eastern Time with the right EST/EDT for that date; the UTC time stays in the database and the Sheet
+const easternTime = iso => { try { const d = new Date(iso), f = o => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...o }); const z = f({ timeZoneName: 'short', hour: 'numeric' }).formatToParts(d).find(p => p.type === 'timeZoneName').value; return f({ year: 'numeric', month: 'long', day: 'numeric' }).format(d) + ', ' + f({ hour: 'numeric', minute: '2-digit' }).format(d).replace(/\u202f/g, ' ') + ' ' + z; } catch (e) { return iso; } };
+const longDate = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '').trim()); if (!m) return String(v || '').trim(); const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); return isNaN(d) ? String(v) : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' }).format(d); };
+// the page's real <title> and canonical address, read from the site itself (not from what the browser claims)
+async function sitePage(env, req, p) {
+  p = sitePath(p); if (!p) return null;
+  const origin = 'https://' + CANON, o = { u: p, t: '', url: origin + p };
+  try {
+    const r = await env.ASSETS.fetch(new Request(new URL(p.endsWith('/') || /\.[a-z]+$/i.test(p) ? p : p + '/', req.url)));
+    if (r.ok) { const h = (await r.text()).slice(0, 60000), t = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(h), c = /<link[^>]*rel="canonical"[^>]*href="([^"]+)"/i.exec(h); o.found = true; o.t = cleanTitle(t && t[1]); if (c && c[1].startsWith(origin + '/')) o.url = c[1].split(/[?#]/)[0]; }
+  } catch (e) {}
+  return o;
 }
-async function notifyLead(env, ctx, rec, x) {
+function stageLabels(list, role) {
+  const nm = n => (n === 5 && /tenant/i.test(role)) ? 'Return Home or Relocate' : STAGE_NAMES[n], out = [];
+  for (const raw of list) { const s = String(raw == null ? '' : raw).trim(); if (!s || NEED_LABEL[s]) continue; const m = /^(?:s|stage\s*)?([1-5])(?:\b|$)/i.exec(s); const v = m ? nm(+m[1]) : /^(unsure|not sure)/i.test(s) ? 'Not sure where to start' : uncode(s); if (!out.includes(v)) out.push(v); }
+  return out;
+}
+function entryPoint(b, rec) {
+  const A = b.answers || {}, p = String(b.placement || '').toLowerCase(), src = String(A.entry || A.source || '').toLowerCase(), t = rec.type;
+  if (p === 'steve' || src === 'steve') return 'Steve';
+  if (t === 'checklist-download') return 'Checklist';
+  if (t === 'tool-request') return 'Tool';
+  if (p === 'start-here') return 'Start Here';
+  if (p === 'ai' || p === 'ai-assistant' || src === 'ai') return 'Inline AI';
+  if (/^expert-chat/.test(t)) return 'Request Help chat';
+  if (t === 'callback-request') return 'Call-back button';
+  if (/^service-/.test(t)) return 'Service form';
+  if (t === 'dashboard-team') return 'My Fire Recovery dashboard';
+  if (t === 'assessment') return 'Recovery assessment';
+  if (/^partner-/.test(t)) return 'Partner page';
+  return FORM_NAME[t] || uncode(t);
+}
+async function buildLeadMail(env, req, rec, b, x) {
+  const A = (b.answers && typeof b.answers === 'object' && !Array.isArray(b.answers)) ? b.answers : {}, at = x.attr || {}, jr = at.journey || [], partner = /^partner-/.test(rec.type), noContact = !!b._no_contact;
+  const roles = [b.role, A.role, ...Object.keys(A).filter(k => /renter or a homeowner|which describes you/i.test(k)).map(k => A[k])].filter(v => typeof v === 'string' && v.trim());
+  const rawRole = roles.find(r => /landlord/i.test(r)) || roles[0] || '';
+  const role = /landlord/i.test(rawRole) ? 'Landlord' : /tenant|renter/i.test(rawRole) ? 'Tenant' : /^homeowner$/i.test(rawRole) ? 'Homeowner' : uncode(rawRole);
+  const rk = role === 'Landlord' ? 'landlord' : role === 'Tenant' ? 'tenant' : 'owner';
+
+  // ---- where the lead came from: the page they clicked from, else the last content page before a general form page, else the form page itself
+  const subm = await sitePage(env, req, rec.page || (at.conv && at.conv.u)), generic = /^\/(get-help|contact|assessment|my-recovery|thank-you)(\/|$)/;
+  let srcPath = sitePath(A.source_page), srcKnown = !!srcPath;
+  if (!srcPath && subm && generic.test(subm.u)) { const prev = jr.filter(j => !generic.test(j.u)); if (prev.length) { srcPath = prev[prev.length - 1].u; srcKnown = true; } }
+  let src = srcPath && (!subm || srcPath.replace(/\/$/, '') !== subm.u.replace(/\/$/, '')) ? await sitePage(env, req, srcPath) : subm;
+  if (src && !src.found) { const j = jr.find(z => z.u === src.u); if (j && j.t) src.t = cleanTitle(j.t); else if (src !== subm) { src = subm; srcKnown = false; } }
+  const titleOf = p => p ? (p.t || p.url) : '', srcTitle = titleOf(src) || titleOf(subm) || FORM_NAME[rec.type] || 'Website form';
+  const who = clip(String(rec.name || rec.email || 'Name not given').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim(), 80);
+  const subject = clip((partner ? 'New HFS Partner Inquiry: ' : 'New HFS Lead: ') + srcTitle + ' \u2014 ' + who, 240);
+
+  // ---- free text, exactly as written, each one once
+  const texts = [], addText = (label, v) => { if (v == null || typeof v === 'object') return; const s = String(v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim(); if (!s) return; const k = normTxt(s), i = texts.findIndex(t => t.k === k || (k.length > 20 && t.k.includes(k)) || (t.k.length > 20 && k.includes(t.k))); if (i < 0) texts.push({ k, label, s: clip(s, 5000) }); else if (k.length > texts[i].k.length) texts[i] = { k, label: texts[i].label, s: clip(s, 5000) }; };
+  const sit = b.situation || A.situation, sitFree = sit && (/^(get-help|expert-chat|expert-chat-start)$/.test(rec.type) || String(sit).length > 90);
+  if (sitFree) addText('', sit);
+  addText('Question', A.question); addText('Note', A.note); addText('Fire details', A.fire_details); addText('Services they asked about', A.service_ideas); addText('Anything else', A.extra); addText('First message', A.first_message); addText('Note', A.need);
+
+  // ---- fire and recovery details: known answers first, then any other question the form asked
+  const rows = [], seen = new Set(), put = (label, v) => { v = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); if (!v || v === 'null' || v === 'undefined') return; const k = normTxt(label); if (seen.has(k)) return; seen.add(k); rows.push([label, clip(v, 600)]); };
+  const say = (k, v) => {
+    if (v == null || v === '') return ''; if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+    if (Array.isArray(v)) return v.map(i => say(k, i)).filter(Boolean).join('; ');
+    if (typeof v === 'object') return '';
+    const s = String(v).trim(), m = ANSWER_VALUE[k] && (k === 'living' ? ANSWER_VALUE.living[rk] : ANSWER_VALUE[k]);
+    if (m && m[s]) return m[s]; if (/^(yes|no|none)$/i.test(s)) return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); if (/^(unsure|not[ -]sure|i'm not sure)$/i.test(s)) return 'Not sure';
+    if (/^(cv_)?[0-9a-f-]{24,}$/i.test(s)) return ''; // ids and hashes are not answers
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return longDate(s);
+    return uncode(s.replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1')); };
+  if (!partner) {
+    put('Fire date', longDate(A.fire_date || b.fire_date)); put('Property type', say('property_type', A.property_type || A['Property type']));
+    put('Property location', say('where', A.where || A.location));
+    if (sit && !sitFree) put('What happened', say('situation', sit));
+    put('Living situation', say('living', A.living)); put('Insurance coverage', say('insurance', A.insurance || A.insured)); put('Claim status', say('claim', A.claim || A.claim_status));
+  }
+  // recovery stage: what the visitor confirmed; a page's suggestion is only mentioned as a suggestion
+  const conf = stageLabels(Array.isArray(A.stages_confirmed) ? A.stages_confirmed : [...String(rec.stages || '').split(/;\s*/), ...(b.stage ? String(b.stage).split(/;\s*/) : (A.stage ? [A.stage] : []))], role);
+  const sugg = stageLabels(Array.isArray(A.stages_suggested) ? A.stages_suggested : [], role).filter(s => !conf.includes(s));
+  if (!partner && conf.length) put('Current recovery stage' + (conf.length > 1 ? 's' : ''), conf.join('; '));
+  if (!partner && sugg.length) put('Suggested by the page, not confirmed by the visitor', sugg.join('; '));
+  if (!partner) put('Property goal', say('path', A.path || b.goal || A.goal));
+  for (const k of Object.keys(A)) { if (ANSWER_SKIP.test(k) || /renter or a homeowner|which describes you/i.test(k)) continue; const label = ANSWER_LABEL[k] || (/\s|\?/.test(k) ? clip(k, 140) : uncode(k.includes('_') || k.includes('-') ? k : k.charAt(0).toUpperCase() + k.slice(1))); put(label, say(k, A[k])); }
+
+  // ---- help requested
+  const needs = x.needs || [], help = needs.map(n => NEED_STAFF[n] || uncode(n));
+  if (!(rec.type === 'get-help' && needs.length)) for (const s of [].concat(b.services || [], A.services || [], b.other_services || [], A.needs || []).flatMap(v => String(v).split(/[;,]\s*/))) { const v = uncode(s); const n = normTxt(v); if (v && !needs.includes(s.trim()) && !needs.some(q => normTxt(NEED_LABEL[q]) === n) && !help.some(h => normTxt(h) === n)) help.push(v); }
+  if (rec.type === 'dashboard-team') help.push('Introduction to ' + TEAM_NAMES[rec.asset]);
+  const real = help.length && !needs.includes('no-help') && !needs.includes('not-sure');
+
+  // ---- permissions, as given on this form
+  const share = rec.partner_share_permission === 'yes', perms = [];
+  if (A.preferred_time) perms.push(['Preferred contact time', clip(A.preferred_time, 120) + (A.timezone ? ', ' + clip(A.timezone, 60) : '')]);
+  if (A.preferred_contact) perms.push(['Preferred contact method', clip(uncode(A.preferred_contact), 60)]);
+  perms.push(['Permission to contact about this request', noContact ? 'NOT GRANTED. Checklist only: do not call or text.' : 'Confirmed']);
+  perms.push(['Marketing email and text', b.marketing_opt_in === true || A.marketing_opt_in === true ? 'Granted' : 'Not granted']);
+  if (!partner) perms.push(['Sharing with partners', rec.type === 'dashboard-team' ? 'Granted for this request only: ' + TEAM_NAMES[rec.asset]   : A.permission_to_share_summary === true ? 'Granted for a short summary only' : share ? (rec.type === 'tool-request' ? 'Granted: share this request with a Trusted Partner public adjuster' : 'Granted: share this request with a Trusted Recovery Network partner') : 'Not granted']);
+  if (rec.type === 'callback-request') perms.push(['Request status', 'Call-back requested, not yet confirmed']);
+  else if (A.preferred_time) perms.push(['Request status', 'Appointment requested, not yet confirmed']);
+  else if (real && !partner) perms.push(['Request status', noContact ? 'Interest noted with a checklist download, no request made' : 'Requested, nothing scheduled yet']);
+
+  // ---- how they found us
+  const touch = t => { if (!t) return ''; const parts = [t.source || t.ref ? uncode(t.source || t.ref) + (t.medium ? ' (' + t.medium + ')' : '') : 'Direct visit', t.campaign && 'campaign: ' + t.campaign, t.term && 'term: ' + t.term, t.content && 'content: ' + t.content, t.click && 'ad click (' + t.click + ')']; return parts.filter(Boolean).join(', '); };
+  const how = [['Original source page', srcTitle + (srcKnown || !subm || !generic.test(subm.u) ? '' : ' (earlier page not recorded)')]];
+  if (src) how.push(['Original source URL', src.url, src.url]);
+  how.push(['Entry point', entryPoint(b, rec)], ['Submission form', FORM_NAME[rec.type] || uncode(rec.type)]);
+  if (subm) how.push(['Submission page', subm.url, subm.url]);
+  const asset = String(rec.asset || '').trim(), codes = asset.split(/[,;]\s*/); if (asset && rec.type !== 'dashboard-team' && !codes.every(c => NEED_LABEL[c]) && asset !== 'ai-question') how.push(['Requested resource', uncode(asset)]);
+  if (at.limited) how.push(['How they arrived', 'Not kept: the visitor has a privacy signal on']);
+  else { const f = touch(at.first), l = touch(at.latest); if (f) how.push(['First arrived from', f]); if (l && l !== f) how.push(['Most recently arrived from', l]); }
+  const steps = jr.map(j => [cleanTitle(j.t) || j.u, 'https://' + CANON + j.u]);
+
+  // ---- output: plain text and simple HTML from the same data
+  const e = htmlEsc, ph = String(rec.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''), phone = /^\d{10}$/.test(ph) ? '(' + ph.slice(0, 3) + ') ' + ph.slice(3, 6) + '-' + ph.slice(6) : rec.phone;
+  const contact = [[partner ? 'Name' : 'Full name', [rec.name, partner && A.last_name].filter(Boolean).join(' ')], ['Email', rec.email || 'Not provided', EMAIL.test(rec.email || '') ? 'mailto:' + encodeURIComponent(rec.email).replace(/%40/g, '@') : ''], ['Phone', phone || 'Not provided', /^\d{10}$/.test(ph) && !noContact ? 'tel:+1' + ph : ''], ...(partner ? [] : [['Property address', rec.property_address || 'Not provided'], ['Property role', role || 'Not provided']])];
+  const secs = [['Contact information', contact], [partner ? 'Business details' : 'Fire & recovery details', rows], ['Help requested', null, help], [partner ? 'Message' : "Customer's question / additional details", null, null, texts], ['Contact & permissions', perms], [partner ? 'How they found us' : 'How the lead found us', how, null, null, steps]];
+  const head = partner ? 'New House Fire Solutions Partner Inquiry' : 'New House Fire Solutions Lead', when = 'Submitted: ' + easternTime(x.ts || now());
+  const alert = noContact ? 'Checklist download only. This person did not give permission to be contacted. Do not call or text.' : '', id = x.conv || 'Not recorded';
+  let T = head + '\n' + when + (alert ? '\n\n*** ' + alert + ' ***' : ''), H = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2937;max-width:640px"><p style="margin:0 0 2px;font-size:18px;font-weight:bold">' + e(head) + '</p><p style="margin:0 0 14px;color:#4b5563">' + e(when) + '</p>' + (alert ? '<p style="margin:0 0 14px;padding:10px 12px;border:1px solid #b91c1c;color:#991b1b;font-weight:bold">' + e(alert) + '</p>' : '');
+  const row = (l, v, u) => '<p style="margin:0 0 4px"><b>' + e(l) + ':</b> ' + (u ? '<a href="' + e(u) + '" style="color:#1d4ed8;word-break:break-word">' + e(v) + '</a>' : e(v)) + '</p>';
+  const lst = (tag, li) => '<' + tag + ' style="margin:0 0 4px;padding-left:22px">' + li.map(i => '<li style="margin:0 0 3px">' + i + '</li>').join('') + '</' + tag + '>';
+  for (const [title, rs, bullets, free, journey] of secs) {
+    if (!(rs && rs.length) && !(bullets && bullets.length) && !(free && free.length)) continue;
+    T += '\n\n' + title.toUpperCase() + '\n'; H += '<p style="margin:18px 0 6px;padding-bottom:3px;border-bottom:1px solid #d1d5db;font-size:13px;font-weight:bold">' + e(title.toUpperCase()) + '</p>';
+    if (rs) { T += rs.map(r => r[0] + ': ' + r[1]).join('\n'); H += rs.map(r => row(r[0], r[1], r[2])).join(''); }
+    if (bullets) { T += bullets.map(v => '- ' + v).join('\n'); H += lst('ul', bullets.map(e)); }
+    if (free) { const multi = free.length > 1; T += free.map(f => (multi && f.label ? f.label + ':\n' : '') + f.s).join('\n\n'); H += free.map(f => (multi && f.label ? '<p style="margin:0 0 2px"><b>' + e(f.label) + ':</b></p>' : '') + f.s.split(/\n{2,}/).map(p => '<p style="margin:0 0 10px;word-break:break-word">' + e(p).replace(/\n/g, '<br>') + '</p>').join('')).join(''); }
+    if (journey) {
+      if (journey.length) { T += '\nWebsite journey:\n' + journey.map((s, i) => (i + 1) + '. ' + s[0] + ' - ' + s[1]).join('\n'); H += '<p style="margin:0 0 2px"><b>Website journey:</b></p>' + lst('ol', journey.map(s => '<a href="' + e(s[1]) + '" style="color:#1d4ed8">' + e(s[0]) + '</a>')); }
+      T += '\nLead ID: ' + id; H += row('Lead ID', id);
+    }
+  }
+  const replyTo = !noContact && EMAIL.test(rec.email || '') ? rec.email : '';
+  if (replyTo) { T += '\n\nReply to this email to write to the customer.'; H += '<p style="margin:16px 0 0;color:#4b5563">Reply to this email to write to the customer.</p>'; }
+  return { subject, text: T + '\n', html: H + '</div>', replyTo };
+}
+// Resend is used when it is configured; otherwise the Google Sheet script mails the same message (see mailFor).
+const resendOn = env => !!(env.RESEND_API_KEY && env.LEAD_NOTIFY_TO && (env.LEAD_FROM || env.AUTH_FROM));
+async function notifyLead(env, ctx, rec, x, m) {
   const from = env.LEAD_FROM || env.AUTH_FROM;
-  if (!(env.RESEND_API_KEY && env.LEAD_NOTIFY_TO && from)) { await setNotify(env, x.conv, 'off'); return 'off'; }
-  const m = leadEmail(env, rec, x);
+  if (!m || !resendOn(env)) { await setNotify(env, x.conv, 'off'); return 'off'; }
   const p = (async () => {
     let st = 'failed';
     try {
       const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json', ...(x.conv ? { 'Idempotency-Key': 'lead-' + x.conv } : {}) },
-        body: JSON.stringify({ from, to: String(env.LEAD_NOTIFY_TO).split(',').map(s => s.trim()).filter(Boolean), subject: m.subject, text: m.text, html: m.html, ...(rec.email ? { reply_to: rec.email } : {}) }) });
+        body: JSON.stringify({ from, to: String(env.LEAD_NOTIFY_TO).split(',').map(s => s.trim()).filter(Boolean), subject: m.subject, text: m.text, html: m.html, ...(m.replyTo ? { reply_to: m.replyTo } : {}) }) });
       st = r.ok ? 'sent' : 'failed';
     } catch (e) {}
     await setNotify(env, x.conv, st);
@@ -348,6 +482,8 @@ async function notifyLead(env, ctx, rec, x) {
   if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
   return 'queued';
 }
+// what the Sheet script gets: the ready-made message to mail, or notify:false when no staff email should go out from there
+const mailFor = (env, m, x) => ({ lead_id: x.conv || '', contact_ok: x.contact_ok !== false, notify: !!m && !resendOn(env), mail: m && !resendOn(env) ? { subject: m.subject, text: m.text, html: m.html, reply_to: m.replyTo } : null });
 async function setNotify(env, conv, st) { if (!conv) return; try { await env.DB.prepare('UPDATE leads SET notify_status=? WHERE conversion_id=?').bind(st, conv).run(); } catch (e) {} }
 // one insert for every form; falls back to the pre-v5 columns if schema_v5.sql has not been run
 async function insertLead(env, row) {
@@ -391,7 +527,8 @@ async function lead(req, env, ctx) {
   if (!/^partner-|^network-/.test(type)) {
     if (String(b.name || '').trim().length < 2) return json({ error: 'Please enter your first name.' }, 400, setc);
     if (!b.phone || !okPhone(b.phone)) return json({ error: 'Please enter a valid phone number.' }, 400, setc);
-    if (!callback && !okAddr(addr)) return json({ error: 'Please enter the full property address.' }, 400, setc); // a callback asks for a time, not an address
+    const chatWhere = /^expert-chat(-start)?$/.test(type); // the guided chat asks for the city and state (or ZIP), not a street address
+    if (!callback && !chatWhere && !okAddr(addr)) return json({ error: 'Please enter the full property address.' }, 400, setc); // a callback asks for a time, not an address
   }
   if (callback && b.callback_ok !== true) return json({ error: 'Please confirm we may call you back.' }, 400, setc);
   if (addr && !okAddr(addr)) return json({ error: 'Please enter the full property address.' }, 400, setc);
@@ -405,7 +542,8 @@ async function lead(req, env, ctx) {
   if (n >= num(env.LEAD_DAILY_CAP, 30)) return json({ error: 'Too many submissions. Please try again later.' }, 429, setc);
   const rec = { type, name: clip(b.name, 80), email, phone: clip(b.phone, 30), property_address: clip(addr, 200), page: clip(b.page, 200), asset: clip(b.asset || b.tool, 120), stages: clip(Array.isArray(b.stages) ? b.stages.join('; ') : b.stages, 300), partner_share_permission: (b.answers && b.answers.partner_share_permission === 'yes') ? 'yes' : '' };
   const ghl = 'none';
-  const fresh = await insertLead(env, { ts: new Date().toISOString(), vid, ip, type: rec.type, name: rec.name, email: rec.email, phone: rec.phone, addr: rec.property_address, page: rec.page, asset: rec.asset,
+  const ts = new Date().toISOString();
+  const fresh = await insertLead(env, { ts, vid, ip, type: rec.type, name: rec.name, email: rec.email, phone: rec.phone, addr: rec.property_address, page: rec.page, asset: rec.asset,
     payload: clip(JSON.stringify({ answers: b.answers || null, situation: b.situation || null, review: fastSubmit ? 'fast_submit' : undefined, visitor_state: (req.cf && req.cf.country === 'US' && req.cf.regionCode) || null }), /^partner-/.test(rec.type) ? 6000 : 1500), ghl, conv, attr, needs });
   if (!fresh) return json({ ok: true, duplicate: true, routes: needRoutes(needs, '') }, 200, setc);
   b._needs = needs || [];
@@ -413,11 +551,11 @@ async function lead(req, env, ctx) {
   if (rec.email) { try { cid = await recordCustomer(env, ctx, vid, rec, b); } catch (e) {} }
   else { try { await setFacts(env, vid, { name: rec.name, first_name: rec.name, phone: rec.phone }, 'form'); await logConsent(env, vid, null, 'service-contact', true, 'call me back about this request', 'checkbox on the callback form', rec.page, rec.type); if (b.marketing_opt_in) await logConsent(env, vid, null, 'marketing', true, 'marketing email and text', 'separate unticked marketing checkbox', rec.page, rec.type); if (rec.partner_share_permission === 'yes') await logConsent(env, vid, null, 'partner-referral', true, 'share request with a Trusted Recovery Network partner', 'separate optional box on the callback form', rec.page, rec.type); } catch (e) {} }
   await recordNeeds(env, vid, cid, rec.type, rec.page, conv, needs);
-  const A0 = (b.answers && typeof b.answers === 'object') ? b.answers : {};
-  const extra = [['Contact permission', b._no_contact ? 'NO: checklist only. Do not call or text; reply only by email about the checklist.' : 'Yes'], ['Situation', b.situation || A0.situation], ['Role', b.role || A0.role], ['Location', A0.where || A0.location], ['Fire date', A0.fire_date || b.fire_date], ['Preferred callback time', A0.preferred_time], ['Time zone', A0.timezone], ['Question or note', A0.question || A0.note || A0.service_ideas], ['Services', b.services]]
-    .filter(x => x[1]).map(x => [x[0], clip(String(x[1]).replace(/[\r\n]+/g, ' '), 600)]);
-  try { await notifyLead(env, ctx, rec, { conv, attr, needs, extra }); } catch (e) {}
-  toSheet(env, ctx, 'lead', { ...rec, role: clip(b.role, 30), details: clip(JSON.stringify({ answers: b.answers || null, situation: b.situation || null, stage: b.stage || null, services: b.services || null, fire_date: b.fire_date || null, goal: b.goal || null, visitor_state: (req.cf && req.cf.country === 'US' && req.cf.regionCode) || null }), /^partner-/.test(rec.type) ? 6000 : 1500), ghl_status: ghl });
+  // The staff email. The chat saves contact details first and the full answers at the end: only the finished chat is mailed.
+  const nx = { conv, attr, needs, ts, contact_ok: !b._no_contact };
+  let mail = null; if (type !== 'expert-chat-start') { try { mail = await buildLeadMail(env, req, rec, b, nx); } catch (e) { console.log('lead mail: ' + (e && e.message)); } }
+  if (mail) { try { await notifyLead(env, ctx, rec, nx, mail); } catch (e) {} }
+  toSheet(env, ctx, 'lead', { ...rec, role: clip(b.role, 30), ...mailFor(env, mail, nx), details: clip(JSON.stringify({ contact_permission: b._no_contact ? 'NO: checklist only, do not call or text' : undefined, answers: b.answers || null, situation: b.situation || null, stage: b.stage || null, services: b.services || null, fire_date: b.fire_date || null, goal: b.goal || null, visitor_state: (req.cf && req.cf.country === 'US' && req.cf.regionCode) || null }), /^partner-/.test(rec.type) ? 6000 : 1500), ghl_status: ghl });
   return json({ ok: true, skool: env.SKOOL_URL || SKOOL_DEFAULT, routes: needRoutes(needs, addr + ' ' + String((b.answers && b.answers.where) || '')) }, 200, setc);
 }
 
@@ -690,7 +828,8 @@ async function teamApi(req, env, ctx) {
   const details = { category: cat, need: note, preferred_time: when, role: f.role || null, state: f.state || null, zip: f.zip || null, fire_date: f.fire_date || null, recovery_step: f.recovery_step || null, referral_authorized: true };
   if (!(await insertLead(env, { ts: now(), vid, ip, type: rec.type, name: rec.name, email: rec.email, phone: rec.phone, addr: rec.property_address, page: rec.page, asset: cat, payload: JSON.stringify(details), ghl: 'none', conv: tconv, attr: tattr, needs: tn ? tn.needs : null }))) return json({ ok: true, duplicate: true }, 200, setc);
   await recordNeeds(env, vid, sc && sc.cid, rec.type, rec.page, tconv, tn ? tn.needs : null);
-  try { await notifyLead(env, ctx, rec, { conv: tconv, attr: tattr, needs: tn ? tn.needs : null, extra: [['Introduction to', TEAM_NAMES[cat]], ['Preferred time', when], ['Note', note]].filter(x => x[1]) }); } catch (e) {}
+  const tx = { conv: tconv, attr: tattr, needs: tn ? tn.needs : null, ts: now() };
+  let tmail = null; try { tmail = await buildLeadMail(env, req, rec, { role: f.role, answers: { ...details, category: undefined, question: note } }, tx); await notifyLead(env, ctx, rec, tx, tmail); } catch (e) { console.log('lead mail: ' + (e && e.message)); }
   try { await recordCustomer(env, ctx, vid, rec, { role: f.role, skip_requests: true, answers: { state: f.state, zip: f.zip, fire_date: f.fire_date } }); } catch (e) {}
   const c = await env.DB.prepare('SELECT id FROM customers WHERE email=?').bind(String(f.email).toLowerCase()).first();
   const id = 'req_' + rnd(10);
@@ -698,7 +837,7 @@ async function teamApi(req, env, ctx) {
     .bind(id, vid, c ? c.id : null, cat, clip([note, when ? 'Best time: ' + when : ''].filter(Boolean).join(' | '), 400), 'texas', 'pending', 'yes', 'requested', when ? 'requested' : null, now(), now()).run();
   await logConsent(env, vid, c ? c.id : null, 'partner-referral', true, 'share my request with ' + TEAM_NAMES[cat] + ' in the HFS network', 'separate unticked box on My Fire Recovery: "Share my request with ' + TEAM_NAMES[cat] + '"', '/my-recovery/', 'dashboard-team');
   try { await env.DB.batch(['assistance_requested', 'partner_intro_authorized'].concat(when ? ['appointment_requested'] : []).map(n => env.DB.prepare('INSERT INTO events (ts,vid,name,page,props) VALUES (?,?,?,?,?)').bind(now(), vid, n, '/my-recovery/', JSON.stringify({ service: cat })))); } catch (e) {}
-  toSheet(env, ctx, 'lead', { ...rec, role: clip(f.role, 30), details: clip(JSON.stringify(details), 1500), ghl_status: ghlOn(env) ? 'queued' : 'none' });
+  toSheet(env, ctx, 'lead', { ...rec, role: clip(f.role, 30), ...mailFor(env, tmail, tx), details: clip(JSON.stringify(details), 1500), ghl_status: ghlOn(env) ? 'queued' : 'none' });
   return json({ ok: true, id }, 200, setc);
 }
 
