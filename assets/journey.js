@@ -4,7 +4,8 @@
      "Clear" removes all of it. Nothing here is sent to the server.
    - Personalizes the next-step block written into each article by tools/build_nextstep.js (skips what was already used,
      adds the saved state's step page). Without JavaScript the static links stay.
-   - "Welcome back" on the homepage and hubs for returning visitors: inline, dismissible, never a popup.
+   - "Pick up where you left off" and the suggested next step belong to Steve (steve.js, Dec 21 2026), who reads the history through
+     HFSJ.recent(). The older welcome-back pop-up below only runs when Steve is switched off in data/steve-config.json.
    - After every completed AI answer: a next step from the published inventory, optional follow-up questions,
      and, kept separate, "Prefer to speak with a real person?" which opens the callback request (callback.js).
    - The resources thank-you page and the hand-off to it after a checklist download. */
@@ -30,7 +31,10 @@ function locState(){var x=window.HFSL&&HFSL.get();return x?x.s:null}
 var KL={guide:'Guide',checklist:'Free checklist',tool:'Free worksheet',question:'Answer','state-step':'Local rules'};
 function cardHTML(r){return '<li><a href="'+esc(r.id)+'" data-ns-rec="'+esc(r.id)+'"><span class="ns-k">'+esc(KL[r.type]||'Resource')+'</span><b>'+esc(r.title)+'</b>'+(r.d?'<small>'+esc(r.d)+'</small>':'')+'</a></li>'}
 /* ---------- record this view (public pages only; reading is not completing) ---------- */
-if(!PRIVATE.test(path)){J.seen=J.seen.filter(function(x){return x[0]!==path});J.seen.unshift([path,now]);J.seen=J.seen.slice(0,30)}
+function metaOf(n){var m=document.querySelector('meta[name="'+n+'"]');return m?m.content:''}
+/* state and city pages are not in the inventory: keep their public heading so they can be offered again */
+function entry(){var e=[path,now],h;if(/^(loc-|city-page|state-page)/.test(metaOf('hfs-cta'))&&(h=document.querySelector('h1')))e.push(h.textContent.replace(/\s+/g,' ').trim().slice(0,90),metaOf('hfs-stage').slice(0,1));return e}
+if(!PRIVATE.test(path)){J.seen=J.seen.filter(function(x){return x[0]!==path});J.seen.unshift(entry());J.seen=J.seen.slice(0,30)}
 store(J);
 /* ---------- next-step block ---------- */
 function nsBlock(){var b=document.getElementById('next-step');if(!b||!N)return;
@@ -52,7 +56,11 @@ function nsBlock(){var b=document.getElementById('next-step');if(!b||!N)return;
     var ul=b.querySelector('.ns-alts');if(!ul){ul=document.createElement('ul');ul.className='ns-alts';b.insertBefore(ul,b.querySelector('.ns-cont'))}
     ul.innerHTML=rec.alts.map(cardHTML).join('')})}
 /* ---------- welcome back (returning visitors; homepage and hubs) ---------- */
-function welcome(){if(!returning||!/^\/(guides|locations|tools-checklist|homeowners|landlords|tenants)?\/?$/.test(path))return;try{if(sessionStorage.getItem('hfs_wb_x')||localStorage.getItem('hfs_wb_off'))return}catch(e){}
+function off(){try{return !!localStorage.getItem('hfs_wb_off')}catch(e){return false}}
+/* what was read before this page, newest first: [{id,title,p}] */
+function recent(cb){if(off())return cb([]);if(!J.saved.length&&J.seen.length<2)return cb([]);inv(function(I){var one=function(x){var r=I.by[x[0]];return r?(r.type==='service'?null:{id:r.id,title:r.title,p:r.p}):x[2]?{id:x[0],title:x[2],p:+x[3]||null}:null};
+  cb(J.saved.map(function(id){return one([id])}).concat(J.seen.map(one)).filter(function(r,i,a){return r&&r.id!==path&&a.findIndex(function(y){return y&&y.id===r.id})===i}))})}
+function welcome(){if(window.HFSSteveOn||!returning||!/^\/(guides|locations|tools-checklist|homeowners|landlords|tenants)?\/?$/.test(path))return;try{if(sessionStorage.getItem('hfs_wb_x')||localStorage.getItem('hfs_wb_off'))return}catch(e){}
   if(!document.body||!N)return;
   inv(function(I){var recent=J.saved.map(function(id){return I.by[id]}).concat(J.seen.map(function(x){return I.by[x[0]]})).filter(function(r,i,a){return r&&a.indexOf(r)===i&&r.type!=='service'&&r.id!==path}).slice(0,3);
     if(!recent.length)return;var last=recent[0];
@@ -121,5 +129,5 @@ function thanks(){if(path!=='/thank-you/resources/')return;var q=new URLSearchPa
     document.querySelector('.ty').addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;track(a.getAttribute('data-ns')==='account'?'cta_clicked':'recommendation_clicked',{placement:'thank-you',cta:(a.getAttribute('data-ns')||'card'),resource:(a.getAttribute('href')||'').slice(0,60)})})})}
 function start(){N=window.HFSNext;nsBlock();welcome();thanks();scan()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
-window.HFSJ={clear:function(){clearAll();J=load()},state:function(){return load()},markDone:function(id){J=load();if(J.done.indexOf(id)<0)J.done.unshift(id);store(J)}};
+window.HFSJ={returning:function(){return returning&&!off()},recent:recent,seen:function(){return J.seen.map(function(x){return x[0]})},off:function(){try{localStorage.setItem('hfs_wb_off','1')}catch(e){}},clear:function(){clearAll();J=load()},state:function(){return load()},markDone:function(id){J=load();if(J.done.indexOf(id)<0)J.done.unshift(id);store(J)}};
 })();

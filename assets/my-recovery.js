@@ -170,13 +170,13 @@ function aiBox(box,ph,nq){
   var fm=el('form','mr-askf');fm.noValidate=true;var i=el('input');i.type='text';i.maxLength=500;i.setAttribute('aria-label','Your question');i.placeholder='Type your question';var b=el('button','pill','Ask');b.type='submit';add(fm,i,b);box.appendChild(fm);
   var t0=Date.now();
   fm.addEventListener('submit',function(e){e.preventDefault();ask(i.value)});
-  function ask(q){q=String(q||'').trim();if(q.length<3||busy)return;busy=true;i.value='';var mq={who:'me',t:q};chat.push(mq);log.appendChild(bubble(mq));var wait=bubble({who:'ai',t:'Thinking\u2026'});log.appendChild(wait);
+  function ask(q){q=String(q||'').trim();if(q.length<3||busy)return;busy=true;i.value='';var mq={who:'me',t:q},qb=bubble(mq);chat.push(mq);log.appendChild(qb);var wait=bubble({who:'ai',t:'Thinking\u2026'});log.appendChild(wait);
     track('ai_question_submitted');
     post('/api/ask',{q:q,page:'/my-recovery/',elapsed_ms:Math.max(2500,Date.now()-t0)}).then(function(j){busy=false;log.removeChild(wait);var m;
       if(j&&j.answer){m={who:'ai',t:j.answer,arts:j.articles||[],remaining:j.remaining,known:j.known,q:q};track('ai_answer_displayed')}
       else if(j&&j.locked)m={who:'ai',t:j.has_lead?(j.daily_limit?'You\u2019ve used today\u2019s '+j.per_day+' questions. Come back tomorrow, or book a free consultation to talk to a person.':'Question limit reached.'):'You\u2019ve used your free questions. Share your email once on the main assistant and you\u2019ll get '+j.per_day+' questions a day here.',lock:!j.has_lead};
       else m={who:'ai',t:(j&&j.error)||'The assistant is unavailable right now. Please try again in a moment.'};
-      chat.push(m);log.appendChild(bubble(m))})}
+      chat.push(m);log.appendChild(bubble(m));/* open at the start of the answer: question at the top, first line under it */if(window.HFSAnsTop)HFSAnsTop(qb);else qb.scrollIntoView({block:'start'})})}
 }
 function bubble(m){var d=el('div','mr-msg '+(m.who==='me'?'me':'ai'));if(m.who==='ai'&&m.q&&!m.lock){d.className+=' mr-ai-ans';d.setAttribute('data-q',String(m.q).slice(0,300))}/* journey.js adds the next step and callback option under finished answers */String(m.t).split('\n').forEach(function(line){if(line.trim())d.appendChild(el('p',null,line))});
   if(m.arts&&m.arts.length){var u=el('ul');m.arts.forEach(function(a){if(a&&a.u){var li=el('li');li.appendChild(link(a.t||a.u,a.u));u.appendChild(li)}});d.appendChild(u)}

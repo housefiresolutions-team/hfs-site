@@ -155,3 +155,19 @@
 .g-fav a:focus-visible{outline:3px solid #076fa3;outline-offset:2px;border-radius:4px}
 .g-fav svg{flex:none;color:#f27a12}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Steve: pick up where you left off + suggested next step */
+.steve-r{width:100%;box-sizing:border-box;text-align:left;margin:4px 0 8px}
+.steve-r h4{margin:0 0 4px;font-size:15px;color:#0f1d3d}
+.steve-r ul{list-style:none;margin:0 0 10px;padding:0}
+.steve-r li{border-top:1px solid #e3ebf3}
+.steve-r li a{display:block;padding:10px 0;color:#05299b;font-weight:600;font-size:15px;line-height:1.35;text-decoration:none}
+.steve-r li a:hover{text-decoration:underline}
+.steve-n{display:block;padding:12px 14px;border-radius:12px;background:#f0f7fc;border:1px solid #cfe3f0;color:#05299b;text-decoration:none;line-height:1.35}
+.steve-n:hover{border-color:#076fa3}
+.steve-n span{display:block;font-size:13px;color:#4b5870;margin-bottom:2px}
+.steve-n b{font-size:15px}.steve-n i{font-style:normal;color:#e8751a}
+.chat-welcome .steve-r p{margin:8px 0 0;font-size:13px;color:#4b5870}
+.steve-r button{background:none;border:0;padding:6px 8px 6px 0;font:inherit;color:#076fa3;text-decoration:underline;cursor:pointer}
+.steve-r a:focus-visible,.steve-r button:focus-visible{outline:3px solid #05299b;outline-offset:2px;border-radius:6px}
+.chat.sp:not(.full) .chat-welcome.has-r{margin-top:0;gap:2px}.chat.sp .chat-welcome.has-r .steve-w{display:none}.chat.sp .chat-welcome.has-r h3{margin-top:0}.chat.sp .chat-welcome.has-r>p{margin-bottom:6px;font-size:14px;line-height:1.45}.chat.sp .chat-welcome.has-r>.chat-lim{font-size:13px}
