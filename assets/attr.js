@@ -51,7 +51,7 @@ if(F)window.fetch=function(u,o){
       if(!d.attribution)d.attribution=attribution();
       if(!d.conversion_id)d.conversion_id=convId(d);
       o=Object.assign({},o,{body:JSON.stringify(d)});
-      return F.call(this,u,o).then(function(r){if(r.ok&&p&&window.HFSNeeds)HFSNeeds.clearPending();if(r.ok)try{window.HFSS&&HFSS.track('form_completed',{source:String(d.type||'').slice(0,40),placement:(d.placement||'').slice(0,40)})}catch(e){}return r})}
+      return F.call(this,u,o).then(function(r){if(r.ok&&p&&window.HFSNeeds)HFSNeeds.clearPending();if(r.ok)try{window.HFSS&&HFSS.track('form_completed',{source:String(d.type||'').slice(0,40),placement:(d.placement||'').slice(0,40)});r.clone().json().then(function(j){if(!j.duplicate)dispatchEvent(new CustomEvent('hfs:lead',{detail:{type:d.type||'',j:j}}))}).catch(function(){})}catch(e){}return r})}
   }catch(e){}
   return F.apply(this,arguments)};
 window.HFSA={attribution:attribution,convId:convId,limited:LIMITED};

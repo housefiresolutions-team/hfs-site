@@ -54,6 +54,8 @@ function show(n){step=n;[].forEach.call(M.querySelectorAll('.cb-s'),function(s){
   $('#cb-er').textContent='';$('#cb-nav').hidden=n===5;$('#cb-bk').style.visibility=n>1?'visible':'hidden';$('#cb-go').textContent=n===4?'Request a Callback':'Continue';
   var h=M.querySelector('.cb-s[data-s="'+n+'"] h2, .cb-s[data-s="'+n+'"] legend');var first=M.querySelector('.cb-s[data-s="'+n+'"] input:not([type=hidden]),.cb-s[data-s="'+n+'"] select');
   try{(n===5?$('#cb-dh'):first||h).focus()}catch(e){}
+  [].forEach.call(M.querySelectorAll('#cb-nav .mq-b'),function(b){b.hidden=true});$('#cb-bk').classList.toggle('mq-hide',false);
+  if(window.HFSMQ&&n<4){var cs=M.querySelector('.cb-s[data-s="'+n+'"]');if(cs.hfsMQ)cs.hfsMQ.refresh();else HFSMQ.attach(cs,{next:$('#cb-go'),back:$('#cb-bk'),err:$('#cb-er')})}
   if(n<5)track('callback_step',{step:String(n),source:ctx.source||''})}
 function err(m,el){$('#cb-er').textContent=m;if(el)try{el.focus()}catch(e){}return false}
 function check(n){

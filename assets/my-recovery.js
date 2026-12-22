@@ -25,7 +25,7 @@ var OPTS={
   claim_status:['Not filed yet','Filed, waiting on the insurer','Adjuster has inspected','Received an offer','Denied or the offer seems low','Settled'],
   living_situation:['Still living in the home','With family or friends','Hotel or short-term rental','Rental paid by insurance','Other']};
 var FIELDS=[['role','You are a'],['state','State'],['city','City'],['zip','ZIP code'],['fire_date','Date of the fire'],['insurance_status','Insurance'],['claim_status','Claim status'],['living_situation','Where you are staying']];
-var NAV=[['home','Home','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'],['plan','My Recovery Plan','M9 5h11M9 12h11M9 19h11M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2'],['ask','My AI Assistant','M4 5h16v11H9l-5 4z'],['toolkit','My Toolkit','M3 8h18v12H3zM8 8V5h8v3'],['team','My Recovery Team','M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5']];
+var NAV=[['home','Home','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'],['plan','My Recovery Plan','M9 5h11M9 12h11M9 19h11M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2'],['ask','My AI Assistant','M4 5h16v11H9l-5 4z'],['toolkit','My Toolkit','M3 8h18v12H3zM8 8V5h8v3'],['team','My Professionals','M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5']];
 var SHORT={plan:'Plan',ask:'Ask AI',toolkit:'Toolkit',team:'Team',home:'Home'};
 
 // ---------- facts and plan helpers
@@ -106,7 +106,7 @@ function home(main){
   // toolkit
   var tk=card('My Toolkit','mr-tk');main.appendChild(tk);tk.appendChild(toolGrid());
   // team
-  var tm=card('My Recovery Team','mr-team');main.appendChild(tm);teamSummary(tm,cur);
+  var tm=card('My Professionals','mr-team');main.appendChild(tm);teamSummary(tm,cur);
   // one recommendation
   if(D.recommendation)main.appendChild(recCard(D.recommendation));
   // academy
@@ -231,7 +231,7 @@ function teamSummary(box,stageN){
   if(!D.texas)box.appendChild(el('p','mr-n','Our Trusted Recovery Network is in Texas for now. Wherever you are, we\u2019ll point you to free public resources and how to check any professional.'));
   add(box,add(el('p'),link('See my recovery team','#team','pill')))}
 function teamPage(main,arg){
-  h1(main,'My Recovery Team','The professionals helping you, and the help you may still need.');
+  h1(main,'My Professionals','The professionals helping you, and the help you may still need.');
   if(arg&&teamCat(arg))return teamForm(main,teamCat(arg));
   if(D.requests.length){var rc=card('Your requests');rc.appendChild(reqList(D.requests));main.appendChild(rc)}
   if(!D.texas){var out=card('Outside Texas','mr-n2');add(out,el('p',null,'Our Trusted Recovery Network only covers Texas right now, so we can\u2019t introduce professionals where you are. These free public resources work anywhere:'));
@@ -271,7 +271,7 @@ function teamForm(main,c){
   var c1=box('House Fire Solutions may contact me by phone, text or email about this request.');
   var c2=box('Share my request and the details above with '+({restoration:'a fire restoration contractor','rebuilding':'a rebuilding contractor','home-buyer':'a fire-damaged home buyer'}[c.id]||'a professional')+' in the House Fire Solutions network.');
   fm.appendChild(el('p','mr-disc','How we are paid: '+c.paid+' You don\u2019t have to hire anyone, and you can ask us to stop at any time.'));
-  var b=el('button','pill','Send my request');b.type='submit';var msg=el('p','mr-n');msg.setAttribute('role','status');msg.tabIndex=-1;add(fm,b,msg);s.appendChild(fm);
+  var b=el('button','pill','Send my request');b.type='submit';var msg=el('p','mr-n');msg.setAttribute('role','status');msg.tabIndex=-1;add(fm,b,msg);s.appendChild(fm);oneAtATime(fm);
   fm.addEventListener('submit',function(e){e.preventDefault();msg.textContent='';
     var nr=nq?HFSNeeds.validate(nq):{ok:true,needs:null};if(!nr.ok)return;
     if(!c1.checked||!c2.checked){msg.textContent='Please tick both boxes. We never share your request without your permission.';msg.focus();return}
@@ -307,11 +307,13 @@ function stateOpts(){return Object.keys(P.states).map(function(c){return[c,P.sta
 function roleOpts(){return[['Homeowner','Homeowner'],['Tenant','Renter'],['Landlord','Landlord']]}
 function field(lbl,input){var w=el('label','mr-fld');add(w,el('span',null,lbl),input);return w}
 function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+/* phones: one question at a time (mobile-quiz.js), once the form is on the page */
+function oneAtATime(fm){setTimeout(function(){if(window.HFSMQ&&fm.isConnected)HFSMQ.attach(fm)},0)}
 function quickForm(f){var fm=el('form','mr-quick');fm.noValidate=true;
   add(fm,el('p',null,'Answer three quick questions and we\u2019ll fit your plan to your situation.'));
   var r=select('role',roleOpts(),f.role),s=select('state',stateOpts(),f.state),d=el('input');d.type='date';d.name='fire_date';d.max=today();if(f.fire_date)d.value=f.fire_date;
   add(fm,field('Are you a homeowner, renter or landlord?',r),field('Which state was the fire in?',s),field('When was the fire? (optional)',d));
-  var b=el('button','pill','Personalize my plan');b.type='submit';var msg=el('p','mr-n');msg.setAttribute('role','status');add(fm,b,msg);
+  var b=el('button','pill','Personalize my plan');b.type='submit';var msg=el('p','mr-n');msg.setAttribute('role','status');add(fm,b,msg);oneAtATime(fm);
   fm.addEventListener('submit',function(e){e.preventDefault();var x={};if(r.value)x.role=r.value;if(s.value)x.state=s.value;if(d.value){if(d.value>today()){msg.textContent='The fire date can\u2019t be in the future.';return}x.fire_date=d.value}
     if(!Object.keys(x).length){msg.textContent='Choose at least one answer.';return}
     post('/api/profile',{facts:x}).then(function(j){if(!j||j.error){msg.textContent=(j&&j.error)||'That didn\u2019t save. Please try again.';return}planView=null;nocache();track('plan_generated');load()})});

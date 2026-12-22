@@ -39,16 +39,17 @@ function community(){
 
 /* ---------- generic wizard ---------- */
 function wizard(steps,done){var i=0,data={};
-  function render(){var s=steps[i];
+  function render(prev){var s=steps[i];
     box.innerHTML=head(i,steps.length,s.title)+(s.intro?'<p class="sv-help">'+s.intro+'</p>':'')+'<form novalidate>'+s.html(data)+'<p class="sv-er" role="alert"></p><div class="sv-act">'+(i?'<button type="button" class="sv-back">Back</button>':'')+'<button type="submit" class="sv-btn" id="sv-nx">'+(s.next||'Continue')+'</button></div></form>';
     wireX();var er=box.querySelector('.sv-er'),f=box.querySelector('form');
     if(window.hfsTs)try{window.hfsTs()}catch(x){}
-    var bk=box.querySelector('.sv-back');if(bk)bk.onclick=function(){i--;render()};
+    var bk=box.querySelector('.sv-back');if(bk)bk.onclick=function(){i--;render(true)};
     f.addEventListener('submit',function(e){e.preventDefault();er.textContent='';var r=s.read(f,data)||{};
       if(r.err){er.textContent=r.err;var b=f.querySelector('[aria-invalid=true]');if(b)b.focus();return}
       if(r.v)for(var k in r.v)data[k]=r.v[k];
       var stop=s.stop&&s.stop(data);if(stop){box.innerHTML=head(0,0,stop.title)+stop.html;wireX();focusTitle();if(stop.after)stop.after();return}
       if(i<steps.length-1){i++;render()}else done(data,{btn:box.querySelector('#sv-nx'),er:er})});
+    if(window.HFSMQ)HFSMQ.attach(f,{next:box.querySelector('#sv-nx'),back:bk,err:er,start:prev?'last':'',probe:function(){return s.read(f,data)||{}}});
     focusTitle();if(!started){started=true;track('form_start')}}
   render()}
 function val(f,n){var e=f.elements[n];return e?String(e.value).trim():''}
@@ -141,7 +142,7 @@ function teamSteps(){return[
    return '<fieldset class="sv-f"><legend>Professionals or services needed</legend>'+checks('needs',need,d.needs)+'</fieldset>'+(d.role==='tenant'?'':'<fieldset class="sv-f"><legend>Professionals you have already hired</legend>'+checks('hired',[['none','None yet']].concat(PROS),d.hired)+'</fieldset>')},
   read:function(f,d){var n=picked(f,'needs');if(!n.length)return{err:'Please choose at least one, or "Not sure what I need".'};var h=d.role==='tenant'?[]:picked(f,'hired');if(d.role!=='tenant'&&!h.length)return{err:'Please tell us if you have already hired anyone, or choose "None yet".'};return{v:{needs:n,hired:h}}}},
  STSTEP,
- {title:'How should we reach you?',next:'Find My Recovery Team',
+ {title:'How should we reach you?',next:'Send My Request',
   html:function(d){return '<div class="sv-box2"><b>You stay in control</b>No upfront cost to get started. Independently hired professionals may charge for their services, and fees are explained before you agree. We will not share your information with a provider until you choose them and give permission.</div>'+contactFields(d,false)+'<fieldset class="sv-f"><legend>Preferred contact method</legend>'+radios('cm',CONTACTM,d.cm||'phone')+'</fieldset><label class="sv-ck"><input type="checkbox" name="share"><span>I give permission to share a summary of my situation with the providers I choose. (Optional now. We ask again before any introduction.)</span></label>'},
   read:function(f){var r=readContact(f);if(r.err)return r;var c=f.querySelector('input[name=cm]:checked');if(!c)return{err:'Please choose a preferred contact method.'};r.v.cm=c.value;r.v.share=f.elements.share.checked;return r}}]}
 function submitTeam(d,ui){send('service-team',d,{zip:d.zip,coverage_status:d.elig==='listed'?(d.metro?'major-metro-team-confirms':'on-approved-list'):'region-not-yet-confirmed',fire_date:d.fdate||'',stage:labelOf(STAGE,d.stage),claim_status:labelOf(CLAIM,d.claim),pros_hired:labels(PROS,(d.hired||[]).filter(function(x){return x!=='none'}))||'None',pros_needed:labels(PROS.concat([['unsure','Not sure what I need'],['other','Help understanding my options']]),d.needs),preferred_contact:labelOf(CONTACTM,d.cm),permission_to_share_summary:!!d.share,source:'services-trusted-recovery-network',marketing_opt_in:!!d.marketing},ui,

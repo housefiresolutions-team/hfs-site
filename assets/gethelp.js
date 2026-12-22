@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded',function(){
 var D=window.GH,$=function(i){return document.getElementById(i)};
 var RB=function(){return window.HFSV.RB},role='owner',ST0=$('gh-stage').innerHTML,st=$('gh-stage'),s2=$('gh-s2'),s3=$('gh-s3'),cards=[].slice.call(document.querySelectorAll('.gh-svc'));
-var NAMES={consult:'Free 30-Minute Consultation',plan:'Next Steps Recovery Plan + Red Flags To Avoid',community:'Join The Community ($29/month, 7 days free)',team:'Find My Recovery Team',adjuster:'Find A Public Adjuster / Maximize My Claim',rental:'Find A New Rental'};
+var NAMES={consult:'Free 30-Minute Consultation',plan:'Next Steps Recovery Plan + Red Flags To Avoid',community:'Join The Community ($29/month, 7 days free)',team:'Concierge Recovery Program',adjuster:'Find A Public Adjuster / Maximize My Claim',rental:'Find A New Rental'};
 function stages(){return role==='tenant'?D.tstages:D.stages}
 function setRole(r){role=r;[].forEach.call(document.querySelectorAll('#gh-role .gh-goal'),function(x){x.classList.toggle('on',x.querySelector('input').checked)});
  st.innerHTML='<option value="">Select a stage…</option>'+Object.keys(stages()).map(function(k){return'<option value="'+k+'">'+stages()[k]+'</option>'}).join('');
